@@ -25,10 +25,16 @@ try {
   async function checkDrive() {
     const labels = ['Front Left', 'Front', 'Front Right', 'Rear Left', 'Rear', 'Rear Right']
     assert.deepEqual(await page.locator('#labels span:visible').allTextContents(), labels)
-    assert.equal(await page.locator('body > :visible:not(#world,#labels,#controls)').count(), 0)
+    assert.equal(await page.locator('body > :visible:not(#world,#labels,#controls,#drive-actions)').count(), 0)
     const canvas = await page.locator('#world').boundingBox()
     const controls = await page.locator('#controls').boundingBox()
+    const actions = await page.locator('#drive-actions').boundingBox()
+    const { width, height } = page.viewportSize()
+    assert.deepEqual(await page.locator('#drive-actions button:visible').allTextContents(), ['Main menu', 'Replay'])
+    assert.ok(actions.x >= 0 && actions.x + actions.width <= width)
+    assert.ok(actions.y >= 0 && actions.y + actions.height <= canvas.y + 0.1)
     assert.ok(controls.y >= canvas.y + canvas.height && controls.x >= 0)
+    assert.ok(controls.y + controls.height <= height)
   }
 
   const value = selector => page.locator(selector).innerText()
@@ -47,11 +53,11 @@ try {
     return value('.telemetry b')
   }
 
-  async function report() {
-    assert.ok(await page.locator('#result').isVisible(), 'Results should be visible')
+  async function report(button = '#export') {
+    assert.ok(await page.locator(button).isVisible(), 'The drive should be ready to export')
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.locator('#export').click(),
+      page.locator(button).click(),
     ])
     return JSON.parse(await readFile(await download.path(), 'utf8'))
   }
@@ -105,6 +111,51 @@ try {
   assert.equal('gap' in drive.result, !scene)
   assert.ok(drive.inputs.every(i => Math.abs(i.appliedMs - i.ms - 100) < 0.001))
   assert.equal(await inspectReplay(), 'D')
+  await page.locator('#drive').click()
+
+  // Leave with a held pedal and a turn still in transit. Save the last completed step.
+  await page.setViewportSize({ width: 375, height: 667 })
+  await start.click()
+  await checkDrive()
+  await page.keyboard.press('KeyR')
+  await page.keyboard.down('ArrowUp')
+  await advance(850)
+  await page.keyboard.down('ArrowRight')
+  await page.locator('#main-menu').click()
+  assert.ok(await start.isVisible())
+  await page.keyboard.up('ArrowRight')
+  await page.keyboard.up('ArrowUp')
+  assert.equal(await inspectReplay(), 'R')
+  const saved = await report('#download')
+  assert.equal(saved.result.status, 'ended')
+  assert.equal(saved.inputs.at(-1).cancelled, true)
+  assert.equal(saved.trajectory.at(-1).time, saved.result.time)
+  await page.locator('#drive').click()
+
+  // An empty drive must neither open the previous route automatically nor replace it.
+  await start.click()
+  await advance(250)
+  assert.equal(await value('#gear .engaged'), 'P')
+  assert.equal(await value('#throttle'), '0%')
+  await page.locator('#drive-replay').click()
+  assert.match(await value('#result p'), /Nothing to replay from this drive/)
+  assert.equal(await inspectReplay(), 'R')
+  assert.equal((await report('#download')).startedAt, saved.startedAt)
+  await page.locator('#drive').click()
+  await page.setViewportSize({ width: 1600, height: 900 })
+
+  await start.click()
+  await page.keyboard.press('KeyD')
+  await page.keyboard.down('ArrowUp')
+  await advance(1200)
+  await page.locator('#drive-replay').click()
+  await page.keyboard.up('ArrowUp')
+  await page.locator('#review input').waitFor()
+  assert.equal(await value('.telemetry b'), 'D')
+  const current = await report('#download')
+  assert.equal(current.result.status, 'ended')
+  assert.ok(current.trajectory.at(-1).z < 0)
+  assert.notEqual(current.startedAt, saved.startedAt)
   await page.locator('#drive').click()
   await page.locator('#setup').getByText('Simulated road', { exact: true }).click()
   await page.locator('#delay').fill('0')

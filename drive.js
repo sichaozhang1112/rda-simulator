@@ -61,11 +61,15 @@ export function command(run, code, pressed, ms) {
   run.queue.sort((a, b) => a.due - b.due)
 }
 
-export function release(run) {
+export function clearControls(run) {
   for (const event of run.queue) event.cancelled = true
   run.queue.length = 0
   run.held.clear()
   run.keys = {}
+}
+
+export function release(run) {
+  clearControls(run)
   const tick = run.car.ticks
   run.inputs.push({ tick, code: 'blur', pressed: false, appliedMs: tick * STEP * 1000 })
 }

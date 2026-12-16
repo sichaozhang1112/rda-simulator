@@ -1,7 +1,7 @@
 import { PCFSoftShadowMap, PerspectiveCamera, WebGLRenderer } from 'three'
 import { createScene } from './scenery.js'
 import { createRig, poseRig } from './cameras.js'
-import { advance, bindings, command, createDrive, release, report, hasDrivingData } from './drive.js'
+import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData } from './drive.js'
 import { openHistory, saveHistory } from './history.js'
 import { mountReview } from './review.js'
 
@@ -110,7 +110,7 @@ function show(page) {
   cancelAnimationFrame(frameId)
   panel.hidden = !page
   $('header').hidden = !page
-  labels.hidden = $('#controls').hidden = Boolean(page)
+  labels.hidden = $('#controls').hidden = $('#drive-actions').hidden = Boolean(page)
   setup.hidden = page !== setup
   result.hidden = page !== result
   $('footer').hidden = page !== setup
@@ -125,6 +125,7 @@ function storageError(error) {
 }
 
 function archive() {
+  clearControls(run)
   if (!hasDrivingData(run)) return
   lastRecord = report(run)
   saveHistory(lastRecord).catch(storageError)
@@ -162,6 +163,23 @@ function reset() {
   show(setup)
 }
 
+function endDrive(destination) {
+  if (labels.hidden) return
+  advance(run, performance.now() - started)
+  if (run.car.status !== 'running') return finish()
+  run.car.status = 'ended'
+  run.car.reason = 'You ended this drive.'
+  if (destination === 'result') return finish()
+  if (destination === 'replay' && !hasDrivingData(run)) {
+    run.car.reason = 'Nothing to replay from this drive. No controls took effect and no contacts were detected.'
+    if (lastRecord) run.car.reason += ' The Replay tab still holds your previous drive.'
+    return finish()
+  }
+  archive()
+  reset()
+  if (destination === 'replay') openReview()
+}
+
 function input(event) {
   const code = event.code
   if (labels.hidden) return
@@ -169,17 +187,13 @@ function input(event) {
   if (!(code in bindings) && code !== 'Escape' && code !== 'Backspace') return
   event.preventDefault()
   if (event.repeat) return
+  if (code === 'Escape' || code === 'Backspace') {
+    if (event.type === 'keydown') endDrive(code === 'Escape' ? 'result' : 'menu')
+    return
+  }
   const ms = performance.now() - started
   advance(run, ms)
   if (run.car.status !== 'running') return finish()
-  if (code === 'Escape' || code === 'Backspace') {
-    if (event.type === 'keyup') return
-    run.car.status = 'ended'
-    run.car.reason = code === 'Escape' ? 'You ended this drive.' : 'Drive reset.'
-    if (code === 'Escape') return finish()
-    archive()
-    return reset()
-  }
   command(run, code, event.type === 'keydown', ms)
 }
 
@@ -271,6 +285,8 @@ async function init() {
   setup.onsubmit = event => { event.preventDefault(); start() }
   $('#replay').onclick = openReview
   $('#drive').onclick = openDrive
+  $('#main-menu').onclick = () => endDrive('menu')
+  $('#drive-replay').onclick = () => endDrive('replay')
   $('#retry').onclick = start
   $('#back').onclick = reset
   window.addEventListener('keydown', input)

@@ -13,7 +13,7 @@ npm run dev
 
 Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on loopback only. **Simulated road** and **Stop test** run with the included synthetic assets. Click **Start drive**, press **D** and use the arrow keys.
 
-**Real scenes** appears only when local StreetWorld assets are installed. Recordings, converted scenes, annotations, maps, screenshots and driving logs are excluded from the repository. See [optional scene preparation and licensing](ASSETS.md) before preparing local data. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
+**Real scenes** appears only when local StreetWorld assets are installed. Recordings, converted scenes, annotations, maps, screenshots and driving logs are excluded from the repository. Follow the [download and setup instructions](#optional-real-scene-downloads) to install them. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
 
 ## Controls
 
@@ -32,12 +32,16 @@ Stop before shifting. A request to change gear while moving is rejected at deliv
 
 The top row shows Front Left, Front, Front Right. The lower row shows Rear Left, Rear, Rear Right. Rear views use camera orientation without mirror reversal.
 
-## Choose a drive
+## When a drive ends
+
+**Main menu** ends the drive and returns to scene selection. **Replay** ends the drive and opens its top-down route. **Esc** ends it on the results screen and **Backspace** returns to the menu. A manual exit records an ended run without awarding a pass. **P** parks the vehicle and leaves the simulation running.
+
+- **Real scenes** have no time limit or parking score. The drive ends automatically when the vehicle center is more than 4 m from every sampled position along the capture route. Contacts are logged without stopping the drive. The roughly 19 seconds of source motion limit the recorded traffic, not the simulation clock.
 
 - Optional [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
 - Optional [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
-- **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area ends the drive. The boundaries approximate curves and entrances.
-- **Stop test** uses the same synthetic road. Within 90 seconds, stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Keep the brake held for one second. The vehicle center must stay inside the 3.6 m lane. Touching the line or another modeled object fails the test.
+- **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
+- **Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
 
 ### Prompt for a separate Skydive test
 
@@ -47,11 +51,53 @@ The local keyboard tests verify that a sequence can pass. They do not measure Sk
 
 ## Inspect a drive
 
-**Replay** opens the most recent nonempty drive in this browser profile and origin. Play, pause, drag the time slider, click an incident to seek, drag the map to pan, and use the wheel, zoom buttons or **Fit route**. The complete path stays visible at the initial zoom. The car and traffic show their poses at the selected sample. The arrow indicates heading. The side panel names each contact and gives its simulation time and location.
+The **Replay** tab opens the most recent nonempty drive in this browser profile and origin. The **Replay** button during a drive opens that drive directly. If no control took effect and no contact occurred, the result explains that the run is empty. Any previous replay stays available from the tab. Play, pause, drag the time slider, click an incident to seek, drag the map to pan, and use the wheel, zoom buttons or **Fit route**. The complete path stays visible at the initial zoom. The car and traffic show their poses at the selected sample. The arrow indicates heading. The side panel names each contact and gives its simulation time and location.
 
-A finished, failed, reset or manually ended run replaces the previous local IndexedDB record if it has applied controls or contacts. A blank restart does not erase it. The app also attempts to save on page exit. A crash or an interrupted browser write can lose an unfinished run. Export JSON before clearing site data. Export on the result screen describes that run. Export on Replay describes the stored run.
+Personal records are generated in your own browser. There is no public download of user drives. To keep a run, open **Replay** and click **Export JSON** before completing another drive. The downloaded file is named `rda-<mode>-<timestamp>.json`. A finished, failed, reset or manually ended run replaces the previous local IndexedDB record if it has applied controls or contacts. A blank restart does not erase it. The app also attempts to save on page exit. A crash or an interrupted browser write can lose an unfinished run. Export JSON before clearing site data. Export on the result screen describes that run. Export on Replay describes the stored run.
 
 The export contains scene, start timestamp, step size, control delay, input events, vehicle and actor samples, contacts and the result. Input fields include request time in ms, physics tick, scheduled tick and applied time in ms. A null applied time indicates an undelivered event. Shift records include the requested gear, acceptance, resulting gear and rejection reason if applicable. Vehicle samples include time in seconds, position in metres, yaw, wheel angle and front-wheel angle in radians, gear, pedal fractions, speed magnitude in m/s and its derivative in m/s². The trajectory is sampled at 20 Hz plus shifts, contact onsets and the final state. It stores actor poses after traffic and follower updates, including the adjusted follower clock.
+
+## Optional real scene downloads
+
+The [StreetWorld Benchmark](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark) provides reconstructed scenes based on nuScenes recordings by nuTonomy / Motional. Review the [dataset license](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/blob/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/LICENSE) and [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use) before downloading. The assets are CC BY-NC-SA 4.0 with additional upstream terms. Use them locally for permitted noncommercial evaluation. See [attribution and conversion details](ASSETS.md).
+
+Download one or both scenes, the shared map and the map schema. These links pin the versions used by the converters.
+
+| File | Use | Download size |
+| --- | --- | ---: |
+| [0131.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0131.npz) | Singapore parking exit | 605 MB |
+| [0329.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0329.npz) | Boston Seaport | 244 MB |
+| [map_cache.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/map_cache.npz) | Roads for Replay | 6.8 MB |
+| [vectorized_map.proto](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto) | NVlabs trajdata schema | 3 KB |
+
+Run the following from the repository root in Bash or Zsh after `npm ci`. Stop Vite before converting. The commands use curl and Conda and keep input archives and generated Python bindings outside the repository. Change `scenes=(0131 0329)` to `scenes=(0131)` or `scenes=(0329)` for one scene. Existing inputs are reused.
+
+```sh
+conda create -n rda-data -c defaults python=3.10 pip protobuf=3.20.3 libprotobuf=3.20.3
+conda activate rda-data
+python -m pip install numpy==1.23.5 Pillow==9.4.0
+protoc --version
+
+DATA="$HOME/rda-streetworld"
+mkdir -p "$DATA"
+base="https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes"
+scenes=(0131 0329)
+for file in "${scenes[@]}" map_cache; do
+  test -f "$DATA/$file.npz" || curl -fL --retry 3 "$base/$file.npz" -o "$DATA/$file.npz"
+done
+curl -fL --retry 3 https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto -o "$DATA/vectorized_map.proto"
+protoc -I "$DATA" --python_out="$DATA" "$DATA/vectorized_map.proto"
+for id in "${scenes[@]}"; do
+  python scripts/prepare_street.py "$DATA/$id.npz" &&
+  PYTHONPATH="$DATA" python scripts/prepare_map.py "$DATA/map_cache.npz" "$DATA/$id.npz"
+done
+npm test
+npm run dev
+```
+
+The tested environment used Python 3.10.10 and matching protobuf and protoc 3.20.3. The scripts check archive SHA-256 hashes. If a check fails, replace the affected file from the pinned link. Each ignored `public/streetworld/<id>/` folder should contain `rig.json`, `background.splat`, numbered vehicle splats, `sky.jpg`, `map.json` and `structures.png`. Open [Drive](http://127.0.0.1:5175/), select **Real scenes**, and check that the installed scenes appear. After a short drive, click **Replay** to verify the map. Run `npm run test:browser` in a second terminal for automated checks.
+
+The optional `public/streetworld/<id>/estimated-posts.json` is a manually reviewed set of footprints. The downloads cannot recreate those annotations. Without that file, the estimated structure overlay still appears. Static posts do not participate in real-scene collision checks. Annotated vehicles and pedestrians still do.
 
 ## What is measured
 
@@ -62,7 +108,7 @@ The export contains scene, start timestamp, step size, control delay, input even
 
 ## Scene coverage and limits
 
-The two real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. The original car trajectory limits the available area. Driving more than about 4 m from the sampled path ends the experiment. The simulated pose is never snapped to the recorded path. These modes log contact without stopping the car and have no verified parking-space score. They cannot support arbitrary travel through the entire visible parking area.
+The two real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. The original car trajectory limits the available area. The simulated pose is never snapped to the recorded path. The reconstruction cannot support arbitrary travel through the entire visible parking area.
 
 The real camera rig uses each recording's six focal lengths, principal points and rigid extrinsics. The initial vehicle orientation and the local map use a common frame with +X right, +Y up and −Z forward. A lens transform uses the inverse ego-to-camera matrix and flips optical Y and Z from OpenCV to OpenGL. The renderer recenters geometry before packing, uses constant spherical harmonic color, a reconstructed sky and one radial order for all six views. Each view uses its own projection, optical center and viewport. Expect blur, missing geometry, color artifacts and approximate transparency, especially in side and rear views, away from the capture path, and in Boston. Synthetic cameras use nominal [nuScenes layout and field-of-view values](https://arxiv.org/pdf/1903.11027#page=4) and approximate mounting positions.
 
