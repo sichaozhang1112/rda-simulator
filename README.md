@@ -2,9 +2,19 @@
 
 A local, six-camera test bench for driving a simulated car with keyboard input. The browser renders a new view from the simulated pose after each update. No real vehicle connection, driving agent, remote inference, or automatic lane following is included.
 
-![Six synchronized camera views with the steering wheel, pedals, gear and drive exit buttons](docs/images/drive.jpg)
+## Reconstructed street views
 
-*The simulated road in Chrome. Steering and pedal indicators show the applied controls after the selected delay.*
+These screenshots show the simulator running with optional [StreetWorld scenes](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark). [Download and convert the scene data](#optional-real-scene-downloads) before selecting **Real scenes**.
+
+**Singapore · one-north (0131)** — Turning left from the parking exit. The steering wheel and pedals show the applied inputs.
+
+![Singapore one-north, six synchronized camera views during a left turn with Drive selected](docs/images/singapore-0131.jpg)
+
+**Boston · Seaport (0329)** — Passing parked trucks on an industrial street. The rear camera shows a following car.
+
+![Boston Seaport, six synchronized camera views with trucks beside the road and a car behind](docs/images/boston-0329.jpg)
+
+Both screenshots are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) and the [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use). RDA rendered six views from simulated vehicle poses using StreetWorld reconstructions of [nuScenes](https://www.nuscenes.org/) recordings by nuTonomy / Motional and added camera labels, controls and navigation. See [image credits and modifications](docs/ASSETS.md#readme-screenshots).
 
 ## Quick start
 
@@ -17,7 +27,7 @@ npm run dev
 
 Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on loopback only. **Simulated road** and **Stop test** run with the included synthetic assets. Click **Start drive**, press **D** and use the arrow keys.
 
-**Real scenes** appears only when local StreetWorld assets are installed. Recordings, converted scenes, annotations, real-scene screenshots, maps and personal driving logs are excluded from the repository. Follow the [download and setup instructions](#optional-real-scene-downloads) to install them. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
+**Real scenes** appears only when local StreetWorld assets are installed. The repository includes the two example screenshots above. Recordings, converted scenes, annotations, maps and personal driving logs stay local. Follow the [download and setup instructions](#optional-real-scene-downloads) to install the scenes. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
 
 ## Controls
 
@@ -46,10 +56,6 @@ The top row shows Front Left, Front, Front Right. The lower row shows Rear Left,
 - **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
 - **Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
 
-![Turning into the simulated parking lot between marked bollards](docs/images/parking.jpg)
-
-*The parking entrance after the four-way stop. The rear cameras show the road and entrance posts.*
-
 ### Boundary warning
 
 **Approaching simulation boundary** appears above the cameras and clears automatically when you move away. It uses the vehicle center and gives no steering or braking assistance.
@@ -67,10 +73,6 @@ The local keyboard tests verify that a sequence can pass. They do not measure Sk
 ## Inspect a drive
 
 The **Replay** tab opens the most recent nonempty drive in this browser profile and origin. The **Replay** button during a drive opens that drive directly. If no control took effect and no contact occurred, the result explains that the run is empty. Any previous replay stays available from the tab. Play, pause, drag the time slider, click an incident to seek, drag the map to pan, and use the wheel, zoom buttons or **Fit route**. The complete path stays visible at the initial zoom. The car and traffic show their poses at the selected sample. The arrow indicates heading. The side panel names each contact and gives its simulation time and location.
-
-![A replay of a simulated parking run with traffic, the route and a timeline](docs/images/replay.jpg)
-
-*The highlighted route crosses the junction and ends in the parking lot. The timeline is paused partway through the run.*
 
 Personal records are generated in your own browser. There is no public download of user drives. To keep a run, open **Replay** and click **Export JSON** before completing another drive. The downloaded file is named `rda-<mode>-<timestamp>.json`. A finished, failed, reset or manually ended run replaces the previous local IndexedDB record if it has applied controls or contacts. A blank restart does not erase it. The app also attempts to save on page exit. A crash or an interrupted browser write can lose an unfinished run. Export JSON before clearing site data. Export on the result screen describes that run. Export on Replay describes the stored run.
 
