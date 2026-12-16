@@ -1,6 +1,6 @@
 import { CanvasTexture, Mesh, MeshBasicMaterial, PlaneGeometry } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { parked } from './layout.js'
+import { parked } from '../simulation/layout.js'
 
 const names = ['red-sedan-car', 'blue-pickup-truck', 'white-suv', 'gray-station-wagon', 'green-electric-hatchback']
 

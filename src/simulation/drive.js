@@ -1,8 +1,9 @@
+import { CAPTURE_RADIUS, onRoad } from './boundary.js'
 import { contacts, syntheticActors } from './collision.js'
 import { recordedActors } from './recorded.js'
 import { createState, STEP, step, road } from './sim.js'
 import { createTraffic, stepTraffic } from './traffic.js'
-import { createFollower, stepFollower } from './replay.js'
+import { createFollower, stepFollower } from './follower.js'
 import { emptySpaces } from './layout.js'
 
 export const bindings = {
@@ -102,13 +103,7 @@ function inSpace(car, space) {
 }
 
 function scoreFree(car, keys) {
-  const { s, offset: d } = car
-  const main = s >= -90 && s <= 235 && d >= -6.2 && d <= 2.6
-  const crossing = s >= 122.6 && s <= 131.4 && Math.abs(d) <= 100
-  const shoulder = s >= 80 && s <= 115 && d > 0 && d <= 5.65
-  const entrance = s >= 156 && s <= 172 && d > 0 && d <= 8
-  const lot = s >= 146 && s <= 203 && d >= 7 && d <= 40
-  if (!(main || crossing || shoulder || entrance || lot)) {
+  if (!onRoad(car.s, car.offset)) {
     car.status = 'failed'
     car.reason = 'You left the drivable area.'
     return
@@ -131,7 +126,7 @@ export function advance(run, elapsedMs) {
     if (car.mode === 'street') {
       stepFollower(run.follower, car)
       // The capture path only bounds novel views. It never influences steering.
-      if (!run.meta.track.some(([x, z]) => (x - car.x) ** 2 + (z - car.z) ** 2 <= 4 ** 2)) {
+      if (!run.meta.track.some(([x, z]) => (x - car.x) ** 2 + (z - car.z) ** 2 <= CAPTURE_RADIUS ** 2)) {
         car.status = 'ended'
         car.reason = 'You reached the edge of the reconstructed route.'
       }

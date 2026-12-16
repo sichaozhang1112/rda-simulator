@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advance, command, createDrive } from '../drive.js'
-import { road, STEP } from '../sim.js'
+import { advance, command, createDrive } from '../src/simulation/drive.js'
+import { road, STEP } from '../src/simulation/sim.js'
 
 // Fixed key intervals in milliseconds. No simulator state is used to choose an input.
 const bend = [

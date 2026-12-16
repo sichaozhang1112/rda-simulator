@@ -1,7 +1,7 @@
 import { road, STOP_S } from './sim.js'
 import { lengths, widths } from './traffic.js'
 import { parked } from './layout.js'
-import { spaces } from './parking.js'
+import { spaces } from '../scene/parking.js'
 import { fixtures } from './fixtures.js'
 
 function vehicle(id, { x, z, yaw, model }) {

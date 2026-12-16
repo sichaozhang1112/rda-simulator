@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { createFollower, stepFollower } from '../replay.js'
-import { createState, STEP, step } from '../sim.js'
+import { createFollower, stepFollower } from '../src/simulation/follower.js'
+import { createState, STEP, step } from '../src/simulation/sim.js'
 
 test('Only the vehicle approaching from behind uses its annotated dimensions to yield', () => {
   const meta = {

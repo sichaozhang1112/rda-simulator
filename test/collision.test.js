@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { contacts, syntheticActors } from '../collision.js'
-import { road } from '../sim.js'
-import { createTraffic, stepTraffic } from '../traffic.js'
-import { advance, command, createDrive } from '../drive.js'
+import { contacts, syntheticActors } from '../src/simulation/collision.js'
+import { road } from '../src/simulation/sim.js'
+import { createTraffic, stepTraffic } from '../src/simulation/traffic.js'
+import { advance, command, createDrive } from '../src/simulation/drive.js'
 
 function pose(s, d, turn = 0) {
   const { x, z, yaw } = road(s)

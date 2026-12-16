@@ -6,14 +6,14 @@
   <meta name="theme-color" content="#101414">
   <link rel="icon" href="data:,">
   <title>RDA · Driving Simulator</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./src/style.css">
 </head>
 <body>
   <canvas id="world"></canvas>
   <div id="drive-actions" hidden>
-    <span id="end-note">Both buttons end this drive</span>
-    <button id="main-menu" aria-describedby="end-note">Main menu</button>
-    <button id="drive-replay" class="primary" aria-describedby="end-note">Replay</button>
+    <span id="boundary" role="status" hidden>Approaching simulation boundary</span>
+    <button id="main-menu">Main menu</button>
+    <button id="drive-replay" class="primary">Replay</button>
   </div>
   <div id="labels" hidden>
     <span>Front Left</span><span>Front</span><span>Front Right</span>
@@ -112,6 +112,6 @@
     </footer>
   </main>
   <section id="review" hidden></section>
-  <script type="module" src="./main.js"></script>
+  <script type="module" src="./src/main.js"></script>
 </body>
 </html>

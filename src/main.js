@@ -1,9 +1,10 @@
 import { PCFSoftShadowMap, PerspectiveCamera, WebGLRenderer } from 'three'
-import { createScene } from './scenery.js'
-import { createRig, poseRig } from './cameras.js'
-import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData } from './drive.js'
-import { openHistory, saveHistory } from './history.js'
-import { mountReview } from './review.js'
+import { createScene } from './scene/scenery.js'
+import { createRig, poseRig } from './scene/cameras.js'
+import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData } from './simulation/drive.js'
+import { nearBoundary } from './simulation/boundary.js'
+import { openHistory, saveHistory } from './replay/history.js'
+import { mountReview } from './replay/review.js'
 
 const $ = selector => document.querySelector(selector)
 const canvas = $('#world')
@@ -13,7 +14,7 @@ const panel = $('main')
 const setup = $('#setup')
 const result = $('#result')
 const locationSelect = $('#location')
-const scenes = Object.keys(import.meta.glob('./public/streetworld/{0131,0329}/rig.json'))
+const scenes = Object.keys(import.meta.glob('../public/streetworld/{0131,0329}/rig.json'))
   .map(path => path.split('/').at(-2))
 const requested = new URLSearchParams(location.search).get('scene')
 for (const option of locationSelect.options) option.disabled = !scenes.includes(option.value)
@@ -93,6 +94,7 @@ function draw() {
     renderer.render(scene, rig.children[1])
     return
   }
+  $('#boundary').hidden = !nearBoundary(run)
   showControls(run.car)
   renderer.setScissorTest(true)
   rig.children.forEach((camera, i) => {
@@ -108,6 +110,7 @@ function draw() {
 
 function show(page) {
   cancelAnimationFrame(frameId)
+  $('#boundary').hidden = true
   panel.hidden = !page
   $('header').hidden = !page
   labels.hidden = $('#controls').hidden = $('#drive-actions').hidden = Boolean(page)
@@ -251,7 +254,7 @@ async function loadLocation() {
   street = null
   try {
     if (scenes.length) {
-      const { createStreet } = await import('./street.js')
+      const { createStreet } = await import('./scene/street.js')
       street = await createStreet(renderer, locationSelect.value)
     }
   } catch (error) {

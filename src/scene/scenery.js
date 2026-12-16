@@ -1,11 +1,11 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import { road } from './sim.js'
+import { road } from '../simulation/sim.js'
 import { addBuildings } from './buildings.js'
 import { addParking } from './parking.js'
 import { addCars } from './cars.js'
 import { addTrees } from './trees.js'
-import { fixtures } from './fixtures.js'
+import { fixtures } from '../simulation/fixtures.js'
 
 function point(s, offset, y) {
   const { x, z, yaw } = road(s)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { road } from './sim.js'
+import { road } from '../simulation/sim.js'
 
 // One 3.2 m tile, with 20 cm courses and staggered seams on the roof.
 function surface(kind) {

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
-import { createRig, poseRig } from '../cameras.js'
-import { STOP_S, road } from '../sim.js'
+import { createRig, poseRig } from '../src/scene/cameras.js'
+import { STOP_S, road } from '../src/simulation/sim.js'
 
 test('All six camera centers and bearings follow one pose in vehicle-relative order', () => {
   const rig = createRig()

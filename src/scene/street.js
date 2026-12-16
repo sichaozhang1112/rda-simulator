@@ -1,6 +1,6 @@
 import { EquirectangularReflectionMapping, Group, Matrix4, PerspectiveCamera, Scene, SRGBColorSpace, TextureLoader } from 'three'
 import { SparkRenderer, SplatMesh } from '@sparkjsdev/spark'
-import { vehiclePose } from './recorded.js'
+import { vehiclePose } from '../simulation/recorded.js'
 
 function rotation(rows) {
   return new Matrix4().set(...rows[0], 0, ...rows[1], 0, ...rows[2], 0, 0, 0, 0, 1)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advance, command, createDrive, report } from '../drive.js'
+import { advance, command, createDrive, report } from '../src/simulation/drive.js'
 
 const meta = {
   worldToLocal: [[1, 0, 0], [0, 0, 1], [0, -1, 0]],

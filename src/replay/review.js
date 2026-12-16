@@ -1,6 +1,6 @@
 import './review.css'
-import { road, STOP_S } from './sim.js'
-import { spaces } from './parking.js'
+import { road, STOP_S } from '../simulation/sim.js'
+import { spaces } from '../scene/parking.js'
 
 const colors = {
   ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', obstacle: '#bc9ee8',

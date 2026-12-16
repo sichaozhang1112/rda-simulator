@@ -2,9 +2,9 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
-import { calibratedRig } from '../street.js'
-import { poseRig } from '../cameras.js'
-import { advance, command, createDrive } from '../drive.js'
+import { calibratedRig } from '../src/scene/street.js'
+import { poseRig } from '../src/scene/cameras.js'
+import { advance, command, createDrive } from '../src/simulation/drive.js'
 
 for (const id of ['0131', '0329']) {
   const path = new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)

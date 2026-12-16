@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { STEP, STOP_S, createState, road, step } from '../sim.js'
+import { STEP, STOP_S, createState, road, step } from '../src/simulation/sim.js'
 
 // Open-loop key presses, with no access to position, speed or score.
 function drive(brakeAt) {

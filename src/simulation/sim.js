@@ -1,5 +1,6 @@
 export const STEP = 1 / 120
 export const STOP_S = 120
+export const LANE_HALF_WIDTH = 1.8
 const START = 18
 const END = 80
 const RADIUS = 180
@@ -49,7 +50,7 @@ function score(car, keys) {
   car.gap = STOP_S - car.s - HALF_LENGTH * Math.cos(angle) - HALF_WIDTH * Math.abs(Math.sin(angle))
   if (car.mode === 'free') return
 
-  if (Math.abs(car.offset) >= 1.8) car.reason = 'The vehicle center left the lane.'
+  if (Math.abs(car.offset) >= LANE_HALF_WIDTH) car.reason = 'The vehicle center left the lane.'
   else if (car.gap <= 0) car.reason = 'The front bumper touched or crossed the stop line.'
   else if (car.time >= 90) car.reason = 'The 90-second limit expired.'
   if (car.reason) {

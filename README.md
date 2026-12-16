@@ -2,6 +2,10 @@
 
 A local, six-camera test bench for driving a simulated car with keyboard input. The browser renders a new view from the simulated pose after each update. No real vehicle connection, driving agent, remote inference, or automatic lane following is included.
 
+![Six synchronized camera views with the steering wheel, pedals, gear and drive exit buttons](docs/images/drive.jpg)
+
+*The simulated road in Chrome. Steering and pedal indicators show the applied controls after the selected delay.*
+
 ## Quick start
 
 Use Node.js 24, npm and a WebGL 2 browser such as Chrome. From a fresh checkout run
@@ -13,7 +17,7 @@ npm run dev
 
 Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on loopback only. **Simulated road** and **Stop test** run with the included synthetic assets. Click **Start drive**, press **D** and use the arrow keys.
 
-**Real scenes** appears only when local StreetWorld assets are installed. Recordings, converted scenes, annotations, maps, screenshots and driving logs are excluded from the repository. Follow the [download and setup instructions](#optional-real-scene-downloads) to install them. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
+**Real scenes** appears only when local StreetWorld assets are installed. Recordings, converted scenes, annotations, real-scene screenshots, maps and personal driving logs are excluded from the repository. Follow the [download and setup instructions](#optional-real-scene-downloads) to install them. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
 
 ## Controls
 
@@ -36,12 +40,23 @@ The top row shows Front Left, Front, Front Right. The lower row shows Rear Left,
 
 **Main menu** ends the drive and returns to scene selection. **Replay** ends the drive and opens its top-down route. **Esc** ends it on the results screen and **Backspace** returns to the menu. A manual exit records an ended run without awarding a pass. **P** parks the vehicle and leaves the simulation running.
 
-- **Real scenes** have no time limit or parking score. The drive ends automatically when the vehicle center is more than 4 m from every sampled position along the capture route. Contacts are logged without stopping the drive. The roughly 19 seconds of source motion limit the recorded traffic, not the simulation clock.
-
-- Optional [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
-- Optional [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
+- **Real scenes** have no time limit or parking score. The drive ends automatically when the vehicle center is more than 4 m from every sampled position along the capture route. Contacts are logged without stopping the drive. The recorded traffic lasts about 19 seconds. The simulation continues afterward.
+  - [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
+  - [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
 - **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
 - **Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
+
+![Turning into the simulated parking lot between marked bollards](docs/images/parking.jpg)
+
+*The parking entrance after the four-way stop. The rear cameras show the road and entrance posts.*
+
+### Boundary warning
+
+**Approaching simulation boundary** appears above the cameras and clears automatically when you move away. It uses the vehicle center and gives no steering or braking assistance.
+
+- **Real scenes** warn from 2.5 m away from the nearest recorded position, including at the ends of the capture. The drive continues through the 4 m limit and ends only beyond it.
+- **Simulated road** warns within 1.5 m of the outer edge of the connected driving area, measured in road coordinates. Open connections between the street, parking spaces and lot are part of that area.
+- **Stop test** warns within 0.6 m of a lane edge. The stop line is a scoring target and does not trigger the warning.
 
 ### Prompt for a separate Skydive test
 
@@ -53,13 +68,17 @@ The local keyboard tests verify that a sequence can pass. They do not measure Sk
 
 The **Replay** tab opens the most recent nonempty drive in this browser profile and origin. The **Replay** button during a drive opens that drive directly. If no control took effect and no contact occurred, the result explains that the run is empty. Any previous replay stays available from the tab. Play, pause, drag the time slider, click an incident to seek, drag the map to pan, and use the wheel, zoom buttons or **Fit route**. The complete path stays visible at the initial zoom. The car and traffic show their poses at the selected sample. The arrow indicates heading. The side panel names each contact and gives its simulation time and location.
 
+![A replay of a simulated parking run with traffic, the route and a timeline](docs/images/replay.jpg)
+
+*The highlighted route crosses the junction and ends in the parking lot. The timeline is paused partway through the run.*
+
 Personal records are generated in your own browser. There is no public download of user drives. To keep a run, open **Replay** and click **Export JSON** before completing another drive. The downloaded file is named `rda-<mode>-<timestamp>.json`. A finished, failed, reset or manually ended run replaces the previous local IndexedDB record if it has applied controls or contacts. A blank restart does not erase it. The app also attempts to save on page exit. A crash or an interrupted browser write can lose an unfinished run. Export JSON before clearing site data. Export on the result screen describes that run. Export on Replay describes the stored run.
 
 The export contains scene, start timestamp, step size, control delay, input events, vehicle and actor samples, contacts and the result. Input fields include request time in ms, physics tick, scheduled tick and applied time in ms. A null applied time indicates an undelivered event. Shift records include the requested gear, acceptance, resulting gear and rejection reason if applicable. Vehicle samples include time in seconds, position in metres, yaw, wheel angle and front-wheel angle in radians, gear, pedal fractions, speed magnitude in m/s and its derivative in m/s². The trajectory is sampled at 20 Hz plus shifts, contact onsets and the final state. It stores actor poses after traffic and follower updates, including the adjusted follower clock.
 
 ## Optional real scene downloads
 
-The [StreetWorld Benchmark](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark) provides reconstructed scenes based on nuScenes recordings by nuTonomy / Motional. Review the [dataset license](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/blob/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/LICENSE) and [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use) before downloading. The assets are CC BY-NC-SA 4.0 with additional upstream terms. Use them locally for permitted noncommercial evaluation. See [attribution and conversion details](ASSETS.md).
+The [StreetWorld Benchmark](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark) provides reconstructed scenes based on nuScenes recordings by nuTonomy / Motional. Review the [dataset license](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/blob/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/LICENSE) and [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use) before downloading. The assets are CC BY-NC-SA 4.0 with additional upstream terms. Use them locally for permitted noncommercial evaluation. See [attribution and conversion details](docs/ASSETS.md).
 
 Download one or both scenes, the shared map and the map schema. These links pin the versions used by the converters.
 
@@ -118,10 +137,22 @@ The real overhead map uses the source road polygons, lane centers, walkways and 
 
 The synthetic scene has 16 moving vehicles, 17 parked vehicles, six bollards and five wall sections. Traffic follows fixed lanes, brakes behind obstructions, and takes turns at the stop in arrival order when the crossing is clear. Traffic cars drive straight through the intersection. Synthetic collision checks cover vehicles, walls, bollards, signs, selected posts, curbs, lights and wheel stops. There are no synthetic pedestrians. Trees and buildings are scenery. Sharp cut-ins can still cause contact.
 
+## Repository layout
+
+| Directory | Contents |
+| --- | --- |
+| [src](src/) | Browser entry point, controls and styles |
+| [src/simulation](src/simulation/) | Vehicle physics, input delay, traffic, collisions and scoring |
+| [src/scene](src/scene/) | Six-camera rig, synthetic geometry and real-scene renderer |
+| [src/replay](src/replay/) | Local history and interactive top-down replay |
+| [public](public/) | Redistributable synthetic models and textures |
+| [scripts](scripts/) and [test](test/) | Scene conversion, browser checks and automated tests |
+| [docs](docs/) | Screenshots, asset credits and data license |
+
 ## Verification
 
 - `npm test` runs the deterministic simulation and geometry tests. Checks that require a missing scene report an explicit skip. The optional post test checks the supplied footprint when available and checks for no extra collision otherwise.
 - `npm run test:browser` uses a separate Chrome session for keyboard, delay, visualization, replay, export and reload checks. Start the dev server first. The script uses the simulated road when no recordings are installed.
 - `npm run build` creates a production bundle. Vite copies everything under `public/`, including any locally installed scenes. Keep builds containing those files local.
 
-[Asset sources and conversion details](ASSETS.md) cover the included CC0 assets and the optional licensed data.
+[Asset sources and conversion details](docs/ASSETS.md) cover the included CC0 assets and the optional licensed data.

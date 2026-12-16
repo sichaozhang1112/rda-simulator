@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { road, STOP_S } from './sim.js'
+import { road, STOP_S } from '../simulation/sim.js'
 
 const crossing = STOP_S + 7
 const yaw = road(crossing).yaw

@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { Matrix3, Vector3 } from 'three'
-import { advance, command, createDrive } from '../drive.js'
-import { recordedActors, vehiclePose } from '../recorded.js'
-import { createFollower } from '../replay.js'
+import { advance, command, createDrive } from '../src/simulation/drive.js'
+import { recordedActors, vehiclePose } from '../src/simulation/recorded.js'
+import { createFollower } from '../src/simulation/follower.js'
 
 for (const scene of ['0131', '0329']) {
   const rig = new URL(`../public/streetworld/${scene}/rig.json`, import.meta.url)

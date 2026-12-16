@@ -12,7 +12,7 @@ The reconstructed scenes and map cache use [CC BY-NC-SA 4.0](https://creativecom
 | nuscenes/0329.npz | 244153226 | Boston Seaport |
 | nuscenes/map_cache.npz | 6791649 | Two map regions only |
 
-The repository includes only the conversion code and attribution for these scenes. If your use is permitted, download the selected scene archives and map cache from the published directory into a folder outside this repository. The conversion writes to the ignored `public/streetworld/` directory. Use Python with NumPy and Pillow. Map preparation also uses protobuf, protoc and the [trajdata map schema](https://raw.githubusercontent.com/NVlabs/trajdata/main/src/trajdata/proto/vectorized_map.proto). Set the DATA environment variable to the folder containing the archives and schema. Omit the unused scene argument in both Python commands when installing just one scene. The commands below assume a matching Python protobuf runtime and compiler, tested with 3.20.3.
+See the [download commands](../README.md#optional-real-scene-downloads) for the exact inputs. The repository includes only the conversion code and attribution for these scenes. If your use is permitted, download the selected scene archives and map cache from the published directory into a folder outside this repository. The conversion writes to the ignored `public/streetworld/` directory. Use Python with NumPy and Pillow. Map preparation also uses protobuf, protoc and the [trajdata map schema](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto). Set the DATA environment variable to the folder containing the archives and schema. Omit the unused scene argument in both Python commands when installing just one scene. The commands below assume a matching Python protobuf runtime and compiler, tested with 3.20.3.
 
 ```sh
 python3 scripts/prepare_street.py "$DATA/0131.npz" "$DATA/0329.npz"
@@ -28,7 +28,7 @@ Local changes include removing distant or low-opacity background points, transla
 
 ## Simulated road
 
-The five vehicle meshes are listed in [vehicle sources](public/cars/SOURCES.md). They use simplified geometry with fixed wheels and lights. The following Poly Haven assets are [CC0](https://polyhaven.com/license).
+The five vehicle meshes are listed in [vehicle sources](VEHICLES.md). They use simplified geometry with fixed wheels and lights. The following Poly Haven assets are [CC0](https://polyhaven.com/license).
 
 - [Asphalt 02](https://polyhaven.com/a/asphalt_02) for the road. Tire wear and lane lines are drawn in the local texture.
 - [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock), [Grass Path 2](https://polyhaven.com/a/grass_path_2) and [Gravel](https://polyhaven.com/a/gravel) for terrain and shoulders, resized or converted to WebP.

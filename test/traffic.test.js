@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { STEP, createState, road } from '../sim.js'
-import { createTraffic, overlaps, stepTraffic } from '../traffic.js'
+import { STEP, createState, road } from '../src/simulation/sim.js'
+import { createTraffic, overlaps, stepTraffic } from '../src/simulation/traffic.js'
 
 function parked(s, offset) {
   const { x, z, yaw } = road(s)

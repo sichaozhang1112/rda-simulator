@@ -1,5 +1,5 @@
 import { road } from './sim.js'
-import { spaces } from './parking.js'
+import { spaces } from '../scene/parking.js'
 
 function place(s, d, model, yaw) {
   const lane = road(s)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { advance, command, createDrive, release } from '../drive.js'
-import { createState, STEP, step } from '../sim.js'
+import { advance, command, createDrive, release } from '../src/simulation/drive.js'
+import { createState, STEP, step } from '../src/simulation/sim.js'
 
 const tickMs = STEP * 1000
 
