@@ -2,12 +2,14 @@ import { PCFSoftShadowMap, PerspectiveCamera, WebGLRenderer } from 'three'
 import { createScene } from './scene/scenery.js'
 import { createRig, poseRig } from './scene/cameras.js'
 import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData } from './simulation/drive.js'
-import { nearBoundary } from './simulation/boundary.js'
+import { mapClearance, nearBoundary } from './simulation/boundary.js'
 import { openHistory, saveHistory } from './replay/history.js'
 import { mountReview } from './replay/review.js'
 
 const $ = selector => document.querySelector(selector)
 const canvas = $('#world')
+const boundary = $('#boundary')
+const defaultWarning = boundary.textContent
 const labels = $('#labels')
 const review = $('#review')
 const panel = $('main')
@@ -35,7 +37,7 @@ function brief() {
   const mode = setup.elements.mode.value
   locationSelect.hidden = mode !== 'street'
   $('#brief').textContent = {
-    street: 'Explore a StreetWorld reconstruction of a nuScenes recording. One following car reacts. Other traffic follows recorded tracks. Stay within 4 m of the capture path.',
+    street: 'Explore the full StreetWorld map. Contacts are logged. Only leaving the map ends the drive automatically. Views may be incomplete away from the recorded route.',
     free: 'Yield at the four-way stop. Park by the right curb or cross the junction to enter the lot on your right. Hold the brake for one second with the car fully inside a space.',
     challenge: 'Follow the bend and stop within 4 m of the white line. Hold the brake for one second. Keep the vehicle center in your lane, avoid contact and finish within 90 seconds.',
   }[mode]
@@ -94,7 +96,13 @@ function draw() {
     renderer.render(scene, rig.children[1])
     return
   }
-  $('#boundary').hidden = !nearBoundary(run)
+  boundary.hidden = !nearBoundary(run)
+  if (!boundary.hidden) {
+    const message = real
+      ? `${mapClearance(run.car).toFixed(1)} m to map edge`
+      : defaultWarning
+    if (boundary.textContent !== message) boundary.textContent = message
+  }
   showControls(run.car)
   renderer.setScissorTest(true)
   rig.children.forEach((camera, i) => {
@@ -110,7 +118,7 @@ function draw() {
 
 function show(page) {
   cancelAnimationFrame(frameId)
-  $('#boundary').hidden = true
+  boundary.hidden = true
   panel.hidden = !page
   $('header').hidden = !page
   labels.hidden = $('#controls').hidden = $('#drive-actions').hidden = Boolean(page)
@@ -224,14 +232,21 @@ async function openReview() {
   tab(true)
   let map
   if (lastRecord && lastRecord.scene !== 'synthetic') {
-    const base = '/streetworld/' + lastRecord.scene + '/'
+    const id = lastRecord.scene
+    const base = '/streetworld/' + id + '/'
     try {
       map = await (await fetch(base + 'map.json')).json()
-      Object.assign(map, { image: base + 'structures.png', x: -100, z: -140, size: 200 })
+      map.image = base + 'structures.png'
     } catch (error) {
       console.error(error)
       review.textContent = 'Map unavailable. Check the local scene files.'
       return
+    }
+    try {
+      const meta = street?.id === id ? street.meta : await (await fetch(base + 'rig.json')).json()
+      map.track = meta.track
+    } catch (error) {
+      console.error(error)
     }
   }
   if (!review.hidden) closeReview = mountReview(review, lastRecord && { ...lastRecord, map })

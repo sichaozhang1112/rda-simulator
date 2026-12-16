@@ -50,7 +50,7 @@ The top row shows Front Left, Front, Front Right. The lower row shows Rear Left,
 
 **Main menu** ends the drive and returns to scene selection. **Replay** ends the drive and opens its top-down route. **Esc** ends it on the results screen and **Backspace** returns to the menu. A manual exit records an ended run without awarding a pass. **P** parks the vehicle and leaves the simulation running.
 
-- **Real scenes** have no time limit or parking score. The drive ends automatically when the vehicle center is more than 4 m from every sampled position along the capture route. Contacts are logged without stopping the drive. The recorded traffic lasts about 19 seconds. The simulation continues afterward.
+- **Real scenes** allow free driving throughout the 200 × 200 m local map. Only moving the vehicle center outside the map ends the drive automatically. Contacts are logged without stopping the drive. The recorded traffic lasts about 19 seconds. The simulation continues afterward.
   - [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
   - [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
 - **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
@@ -58,9 +58,9 @@ The top row shows Front Left, Front, Front Right. The lower row shows Rear Left,
 
 ### Boundary warning
 
-**Approaching simulation boundary** appears above the cameras and clears automatically when you move away. It uses the vehicle center and gives no steering or braking assistance.
+The warning above the cameras uses the vehicle center and clears automatically when you move away. It gives no steering or braking assistance.
 
-- **Real scenes** warn from 2.5 m away from the nearest recorded position, including at the ends of the capture. The drive continues through the 4 m limit and ends only beyond it.
+- **Real scenes** show the remaining distance within 1.5 m of the map edge. From the starting pose, the map extends 100 m to each side, 140 m ahead and 60 m behind. In **Replay**, zoom out to see the orange perimeter. The dashed teal line shows the original recording for reference. Leaving that path, crossing a curb or entering a parking area does not trigger a warning.
 - **Simulated road** warns within 1.5 m of the outer edge of the connected driving area, measured in road coordinates. Open connections between the street, parking spaces and lot are part of that area.
 - **Stop test** warns within 0.6 m of a lane edge. The stop line is a scoring target and does not trigger the warning.
 
@@ -129,7 +129,7 @@ The optional `public/streetworld/<id>/estimated-posts.json` is a manually review
 
 ## Scene coverage and limits
 
-The two real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. The original car trajectory limits the available area. The simulated pose is never snapped to the recorded path. The reconstruction cannot support arbitrary travel through the entire visible parking area.
+The two real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. Driving and Replay use the same local map window as the map converter and structure overlay. The simulated pose is never snapped to the recorded path. Distant parts of the map may have little or no reconstructed geometry.
 
 The real camera rig uses each recording's six focal lengths, principal points and rigid extrinsics. The initial vehicle orientation and the local map use a common frame with +X right, +Y up and −Z forward. A lens transform uses the inverse ego-to-camera matrix and flips optical Y and Z from OpenCV to OpenGL. The renderer recenters geometry before packing, uses constant spherical harmonic color, a reconstructed sky and one radial order for all six views. Each view uses its own projection, optical center and viewport. Expect blur, missing geometry, color artifacts and approximate transparency, especially in side and rear views, away from the capture path, and in Boston. Synthetic cameras use nominal [nuScenes layout and field-of-view values](https://arxiv.org/pdf/1903.11027#page=4) and approximate mounting positions.
 

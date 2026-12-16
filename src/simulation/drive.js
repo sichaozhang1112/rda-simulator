@@ -1,4 +1,4 @@
-import { CAPTURE_RADIUS, onRoad } from './boundary.js'
+import { mapClearance, onRoad } from './boundary.js'
 import { contacts, syntheticActors } from './collision.js'
 import { recordedActors } from './recorded.js'
 import { createState, STEP, step, road } from './sim.js'
@@ -125,10 +125,9 @@ export function advance(run, elapsedMs) {
     step(car, run.keys)
     if (car.mode === 'street') {
       stepFollower(run.follower, car)
-      // The capture path only bounds novel views. It never influences steering.
-      if (!run.meta.track.some(([x, z]) => (x - car.x) ** 2 + (z - car.z) ** 2 <= CAPTURE_RADIUS ** 2)) {
+      if (mapClearance(car) < 0) {
         car.status = 'ended'
-        car.reason = 'You reached the edge of the reconstructed route.'
+        car.reason = 'Your car left the map.'
       }
     } else {
       stepTraffic(traffic, car)

@@ -62,26 +62,30 @@ test('The stop test warns only at the lane sides and retains the 1.8 m failure t
   assert.equal(nearBoundary({ car: { ...atLine, offset: 1.3, status: 'passed' } }), false)
 })
 
-test('Street proximity uses the nearest capture sample and ends only past its 4 m radius', () => {
+test('Real scenes allow turns and contacts away from the capture path until the car center leaves the map', () => {
   const meta = {
     worldToLocal: [[1, 0, 0], [0, 0, 1], [0, -1, 0]],
     track: [[0, 0], [0, -6]],
     cars: [[[0, 0, -20, 0, Math.PI / 2], [5, 0, 0, 0, Math.PI / 2]]],
     annotations: [{ id: 'rear', type: 'vehicle', index: 0, length: 4, width: 2 }],
+    estimatedPosts: [{ id: 'post', type: 'obstacle', x: 20, z: -30, yaw: 0, length: 0.2, width: 0.2 }],
   }
   const run = createDrive('street', 0, { id: 'synthetic', meta })
-  assert.equal(nearBoundary(run), false)
-  for (const [x, z, warning] of [
-    [0, 2.5, true], [0, -3, true], [0, -6, false], [2.5, -6, true],
-    [2.49, -6, false], [2, -7.5, true], [0, -10, true],
-  ]) {
+  for (const [x, z] of [[0, 3], [0, -30], [20, -30], [70, -80]]) {
     Object.assign(run.car, { x, z })
     advance(run, run.car.time * 1000 + 10)
-    assert.equal(nearBoundary(run), warning, `x=${x}, z=${z}`)
+    assert.equal(nearBoundary(run), false, `x=${x}, z=${z}`)
     assert.equal(run.car.status, 'running')
   }
-  run.car.z = -10.001
-  advance(run, run.car.time * 1000 + 10)
-  assert.equal(run.car.status, 'ended')
-  assert.equal(nearBoundary(run), false)
+  assert.deepEqual(run.collisions.map(hit => hit.id), ['post'])
+
+  for (const [x, z, dx, dz] of [[-100, 0, -1, 0], [100, 0, 1, 0], [0, -140, 0, -1], [0, 60, 0, 1]]) {
+    const edge = createDrive('street', 0, { id: 'synthetic', meta })
+    for (const remaining of [1.5, 1.501, 0, -0.001]) {
+      Object.assign(edge.car, { x: x - dx * remaining, z: z - dz * remaining })
+      advance(edge, edge.car.time * 1000 + 10)
+      assert.equal(nearBoundary(edge), remaining >= 0 && remaining <= 1.5)
+      assert.equal(edge.car.status, remaining < 0 ? 'ended' : 'running')
+    }
+  }
 })

@@ -1,8 +1,14 @@
 import { LANE_HALF_WIDTH } from './sim.js'
 
-export const CAPTURE_RADIUS = 4
-const margin = 1.5
+// Same local window as prepare_map.py and the structures.png overlay.
+export const STREET_MAP = { x: -100, z: -140, size: 200 }
+export const WARNING_MARGIN = 1.5
 const epsilon = 1e-10 // Keep equality at a warning threshold stable after projection.
+
+export function mapClearance(car) {
+  const { x, z, size } = STREET_MAP
+  return Math.min(car.x - x, x + size - car.x, car.z - z, z + size - car.z)
+}
 
 // Each rectangle is [start, end, left, right] in road coordinates, in metres.
 const areas = [
@@ -31,16 +37,14 @@ for (const [start, end] of intervals(0)) {
   }
 }
 
-export function nearBoundary({ car, meta }) {
+export function nearBoundary({ car }) {
   if (car.status !== 'running') return false
-  if (car.mode === 'street') {
-    return !meta.track.some(([x, z]) => (x - car.x) ** 2 + (z - car.z) ** 2 < (CAPTURE_RADIUS - margin) ** 2 - epsilon)
-  }
+  if (car.mode === 'street') return mapClearance(car) <= WARNING_MARGIN + epsilon
   if (car.mode === 'challenge') return LANE_HALF_WIDTH - Math.abs(car.offset) <= 0.6 + epsilon
   const { s, offset: d } = car
   return outside.some(([start, end, left, right]) => {
     const ds = Math.max(0, start - s, s - end)
     const dd = Math.max(0, left - d, d - right)
-    return ds * ds + dd * dd <= margin * margin + epsilon
+    return ds * ds + dd * dd <= WARNING_MARGIN ** 2 + epsilon
   })
 }

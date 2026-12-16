@@ -1,14 +1,17 @@
 import './review.css'
+import { STREET_MAP, WARNING_MARGIN } from '../simulation/boundary.js'
 import { road, STOP_S } from '../simulation/sim.js'
 import { spaces } from '../scene/parking.js'
 
 const colors = {
   ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', obstacle: '#bc9ee8',
   bollard: '#ffd055', wall: '#ff9e66', post: '#db9aff', structures: '#9cafbe', collision: '#ff766e',
+  capture: '#46c7b4', warning: '#ffb650',
 }
 const labels = {
   ego: 'Your car', vehicle: 'Vehicle', pedestrian: 'Pedestrian', obstacle: 'Obstacle',
   bollard: 'Bollard', wall: 'Wall', post: 'Estimated post', structures: 'Estimated structures', collision: 'Collision',
+  capture: 'Recorded path', warning: 'Map edge',
 }
 const scenes = { '0131': 'Singapore · 0131', '0329': 'Boston · 0329', synthetic: 'Synthetic road network' }
 
@@ -119,6 +122,7 @@ function mapView(element, { trajectory, collisions, scene, map }) {
   const lanes = mapPath(map?.lanes, false)
   const walkways = mapPath(map?.walkways)
   const crosswalks = mapPath(map?.crosswalks)
+  const capture = map?.track && mapPath([map.track], false)
   const image = new Image()
   if (map?.image) {
     image.onload = () => draw()
@@ -128,7 +132,7 @@ function mapView(element, { trajectory, collisions, scene, map }) {
     image.src = map.image
   }
   let frame = trajectory.at(-1)
-  let zoom = 1, dx = 0, dy = 0, pointer
+  let zoom = 1, minZoom = 0.4, dx = 0, dy = 0, pointer
   const centerX = (right + left) / 2, centerZ = (bottom + top) / 2
   function draw() {
     const width = canvas.clientWidth, height = canvas.clientHeight
@@ -138,7 +142,8 @@ function mapView(element, { trajectory, collisions, scene, map }) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
     }
-    const scale = zoom * Math.min(26, Math.max(1, width - 60) / (right - left + 16), Math.max(1, height - 60) / (bottom - top + 16))
+    const fit = Math.min(26, Math.max(1, width - 60) / (right - left + 16), Math.max(1, height - 60) / (bottom - top + 16))
+    const scale = zoom * fit
     const ox = dx + width / 2 - scale * centerX
     const oz = dy + height / 2 - scale * centerZ
     const grid = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(m => m * scale >= 42) ?? 200
@@ -153,6 +158,16 @@ function mapView(element, { trajectory, collisions, scene, map }) {
     if (scene === 'synthetic') {
       drawNetwork(ctx)
     } else {
+      const { x, z, size } = STREET_MAP
+      // Even a short drive can zoom out to see all four edges.
+      const halfWidth = Math.max(centerX - x, x + size - centerX)
+      const halfHeight = Math.max(centerZ - z, z + size - centerZ)
+      minZoom = Math.min(0.4, width / (2 * halfWidth + 16) / fit, height / (2 * halfHeight + 16) / fit)
+      // The converter retains whole road polygons that intersect the map.
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, z, size, size)
+      ctx.clip()
       ctx.strokeStyle = '#728087'
       ctx.lineWidth = 1.8 / scale
       for (const road of roads) ctx.stroke(road)
@@ -169,7 +184,21 @@ function mapView(element, { trajectory, collisions, scene, map }) {
       ctx.setLineDash([1.2, 1.2])
       ctx.stroke(lanes)
       ctx.setLineDash([])
-      if (image.complete && image.naturalWidth) ctx.drawImage(image, map.x, map.z, map.size, map.size)
+      if (image.complete && image.naturalWidth) ctx.drawImage(image, x, z, size, size)
+      if (capture) {
+        ctx.strokeStyle = colors.capture
+        ctx.lineWidth = 1.5 / scale
+        ctx.setLineDash([6 / scale, 4 / scale])
+        ctx.stroke(capture)
+        ctx.setLineDash([])
+      }
+      ctx.strokeStyle = colors.warning + '80'
+      ctx.lineWidth = 2 * WARNING_MARGIN
+      ctx.strokeRect(x, z, size, size)
+      ctx.restore()
+      ctx.strokeStyle = colors.warning
+      ctx.lineWidth = 1.5 / scale
+      ctx.strokeRect(x, z, size, size)
     }
     ctx.strokeStyle = colors.ego
     ctx.lineWidth = 2.5 / scale
@@ -204,7 +233,7 @@ function mapView(element, { trajectory, collisions, scene, map }) {
 
   // Preserve the world coordinate under the pointer through each wheel step.
   function magnify(factor, x = 0, y = 0) {
-    const next = Math.max(0.4, Math.min(12, zoom * factor))
+    const next = Math.max(minZoom, Math.min(12, zoom * factor))
     dx = x + (dx - x) * next / zoom
     dy = y + (dy - y) * next / zoom
     zoom = next
@@ -254,8 +283,13 @@ export function mountReview(element, record) {
   const legend = scene === 'synthetic'
     ? ['ego', 'vehicle', 'wall', 'bollard', 'obstacle', 'collision']
     : ['ego', 'vehicle', 'pedestrian', 'collision']
+  if (record.map?.track) legend.push('capture')
+  if (scene !== 'synthetic') legend.push('warning')
   if (hasPosts) legend.push('post')
   if (record.map?.image) legend.push('structures')
+  const capture = record.map?.track
+    ? 'The dashed path is for reference. Only crossing the orange map edge ends the drive. '
+    : scene === 'synthetic' ? '' : 'Capture path unavailable. '
   const coverage = scene === 'synthetic'
     ? 'Detection covers vehicles and modeled obstacles. This scene has no pedestrians.'
     : hasPosts
@@ -294,7 +328,7 @@ export function mountReview(element, record) {
       <div class="legend">${legend.map(key => `<span class="${key}" style="--key:${colors[key]}">${labels[key]}</span>`).join('')}</div>
       <h2>Collisions <span>${collisions.length}</span></h2>
       <div class="events"></div>
-      <p class="coverage">${coverage}</p>
+      <p class="coverage">${capture}${coverage}</p>
     </aside>`
   const get = selector => element.querySelector(selector)
   const play = get('.play'), slider = get('input'), output = get('output')

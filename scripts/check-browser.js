@@ -121,6 +121,23 @@ try {
   assert.equal('gap' in drive.result, !scene)
   assert.ok(drive.inputs.every(i => Math.abs(i.appliedMs - i.ms - 100) < 0.001))
   assert.equal(await inspectReplay(), 'D')
+  if (scene) {
+    assert.equal(await value('.legend .capture'), 'Recorded path')
+    assert.equal(await value('.legend .warning'), 'Map edge')
+    // A short run must still let the driver zoom out to both opposite map edges.
+    for (let i = 0; i < 7; i++) await page.locator('.zoom-out').click()
+    const visibleEdges = await page.locator('#review canvas').evaluate(canvas => {
+      const { width, height } = canvas
+      const column = canvas.getContext('2d').getImageData(width / 2 - 100, 0, 1, height).data
+      const rows = []
+      for (let y = 0; y < height; y++) {
+        const [r, g, b] = column.subarray(y * 4, y * 4 + 3)
+        if (r > g && g > b && r - b > 80) rows.push(y)
+      }
+      return rows.at(-1) - rows[0] > height / 2
+    })
+    assert.ok(visibleEdges)
+  }
   await page.locator('#drive').click()
 
   // Leave with a held pedal and a turn still in transit. Save the last completed step.
@@ -130,7 +147,12 @@ try {
   await page.keyboard.press('KeyR')
   await page.keyboard.down('ArrowUp')
   await advance(scene ? 2600 : 850)
-  if (scene) await checkWarning()
+  if (scene) {
+    assert.ok(await warning.isHidden(), 'Leaving the recorded path must not warn')
+    await page.clock.fastForward(21100)
+    await checkWarning()
+    assert.equal(await warning.innerText(), '0.7 m to map edge')
+  }
   await page.keyboard.down('ArrowRight')
   await page.locator('#main-menu').click()
   assert.ok(await start.isVisible())
@@ -139,6 +161,10 @@ try {
   await page.keyboard.up('ArrowUp')
   assert.equal(await inspectReplay(), 'R')
   const saved = await report('#download')
+  if (scene) {
+    assert.ok(saved.collisions.some(hit => hit.type === 'vehicle'))
+    assert.ok(saved.result.z > 59, 'Contact with the following vehicle must not stop exploration')
+  }
   assert.equal(saved.result.status, 'ended')
   assert.equal(saved.inputs.at(-1).cancelled, true)
   assert.equal(saved.trajectory.at(-1).time, saved.result.time)
@@ -180,6 +206,7 @@ try {
   await page.keyboard.up('ArrowRight')
   await advance(4020)
   await checkWarning()
+  assert.equal(await warning.innerText(), 'Approaching simulation boundary')
   await advance(2800)
   await checkDrive()
   assert.ok(await warning.isHidden())
@@ -270,6 +297,7 @@ try {
   await page.locator('#replay').click()
   await page.locator('#review input').waitFor()
   assert.equal(await value('.events'), 'No detected collisions')
+  assert.equal(await page.locator('.legend .capture, .legend .warning').count(), 0)
   assert.equal(await value('.telemetry b'), 'D')
   assert.equal(Number(await page.locator('#review input').getAttribute('max')), result.time)
   assert.deepEqual(errors, [])
