@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.DS_Store
+public/streetworld/
+*.npz
+__pycache__/
+evidence/
+.env
+.env.*
+*.pem
+*.key
+*.splat
+*.ply
+*.pth
+rda-*.json

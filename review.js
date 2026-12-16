@@ -1,0 +1,366 @@
+import './review.css'
+import { road, STOP_S } from './sim.js'
+import { spaces } from './parking.js'
+
+const colors = {
+  ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', obstacle: '#bc9ee8',
+  bollard: '#ffd055', wall: '#ff9e66', post: '#db9aff', structures: '#9cafbe', collision: '#ff766e',
+}
+const labels = {
+  ego: 'Your car', vehicle: 'Vehicle', pedestrian: 'Pedestrian', obstacle: 'Obstacle',
+  bollard: 'Bollard', wall: 'Wall', post: 'Estimated post', structures: 'Estimated structures', collision: 'Collision',
+}
+const scenes = { '0131': 'Singapore · 0131', '0329': 'Boston · 0329', synthetic: 'Synthetic road network' }
+
+function timeLabel(seconds) {
+  const centis = Math.round(seconds * 100)
+  return Math.floor(centis / 6000) + ':' + (centis % 6000 / 100).toFixed(2).padStart(5, '0')
+}
+
+function drawNetwork(ctx) {
+  ctx.save()
+  ctx.beginPath()
+  for (let s = -250; s <= 400; s++) {
+    const { x, z, yaw } = road(s)
+    ctx.lineTo(x - 1.8 * Math.cos(yaw), z - 1.8 * Math.sin(yaw))
+  }
+  ctx.strokeStyle = ctx.fillStyle = '#303a3e'
+  ctx.lineWidth = 8.6
+  ctx.stroke()
+  ctx.strokeStyle = '#ab945d'
+  ctx.lineWidth = 0.16
+  ctx.stroke()
+  const lane = road(STOP_S)
+  ctx.translate(lane.x, lane.z)
+  ctx.rotate(lane.yaw)
+  ctx.fillRect(-200, -11.3, 400, 8.6)
+  ctx.fillRect(2.5, 8, 3.2, 30)
+  ctx.fillRect(7, -83, 33, 57)
+  ctx.fillRect(2.5, -49, 4.5, 10)
+  ctx.fillStyle = '#899092'
+  ctx.fillRect(-1.615, -0.48, 3.23, 0.48)
+  ctx.fillRect(-5.215, -14, 3.23, 0.48)
+  ctx.fillRect(-8.8, -6.815, 0.48, 3.23)
+  ctx.fillRect(4.72, -10.415, 0.48, 3.23)
+  ctx.strokeStyle = '#556064'
+  ctx.lineWidth = 0.1
+  for (const { s, d, yaw, length, width } of spaces) {
+    ctx.save()
+    ctx.translate(d, STOP_S - s)
+    ctx.rotate(yaw - lane.yaw)
+    ctx.strokeRect(-width / 2, -length / 2, width, length)
+    ctx.restore()
+  }
+  ctx.restore()
+}
+
+function drawBody(ctx, body, scale) {
+  const { x, z, yaw } = body
+  const type = body.kind ?? body.type ?? 'ego'
+  const minimum = (type === 'wall' ? 5 : 3) / scale
+  const width = Math.max(body.width ?? 1.8, minimum)
+  const length = Math.max(body.length ?? 4.5, minimum)
+  ctx.save()
+  ctx.translate(x, z)
+  ctx.rotate(yaw)
+  ctx.fillStyle = colors[type]
+  ctx.strokeStyle = '#0e151b'
+  ctx.lineWidth = 1 / scale
+  ctx.beginPath()
+  if (type === 'post') ctx.arc(0, 0, Math.max(width / 2, 5 / scale), 0, Math.PI * 2)
+  else if (type === 'pedestrian' || type === 'bollard') ctx.arc(0, 0, Math.max(width / 2, 3.5 / scale), 0, Math.PI * 2)
+  else ctx.roundRect(-width / 2, -length / 2, width, length, Math.min(width / 4, 0.4))
+  ctx.fill()
+  ctx.stroke()
+  if (type === 'ego' || type === 'vehicle') {
+    ctx.fillStyle = type === 'ego' ? '#34401c' : '#254363'
+    ctx.fillRect(-width * 0.4, -length * 0.26, width * 0.8, length * 0.16)
+    ctx.fillRect(-width * 0.37, length * 0.22, width * 0.74, length * 0.09)
+  }
+  if (type === 'ego') {
+    ctx.translate(0, -length / 2)
+    ctx.scale(1 / scale, 1 / scale)
+    ctx.beginPath()
+    ctx.moveTo(0, -13)
+    ctx.lineTo(-6, -3)
+    ctx.lineTo(6, -3)
+    ctx.closePath()
+    ctx.fillStyle = colors.ego
+    ctx.fill()
+  }
+  ctx.restore()
+}
+
+function mapPath(lines = [], close = true) {
+  const path = new Path2D()
+  for (const points of lines) {
+    points.forEach(([x, z], i) => i ? path.lineTo(x, z) : path.moveTo(x, z))
+    if (close) path.closePath()
+  }
+  return path
+}
+
+function mapView(element, { trajectory, collisions, scene, map }) {
+  const canvas = element.querySelector('canvas')
+  const ctx = canvas.getContext('2d')
+  const route = new Path2D()
+  let left = Infinity, top = Infinity, right = -Infinity, bottom = -Infinity
+  for (const { x, z } of trajectory) {
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, z)
+    bottom = Math.max(bottom, z)
+    route.lineTo(x, z)
+  }
+  // Road polygons overlap and have mixed winding. Fill each separately so
+  // intersections stay paved, then cut only the explicitly mapped islands.
+  const roads = (map?.roads ?? []).map(ring => mapPath([ring]))
+  const holes = mapPath(map?.holes)
+  const lanes = mapPath(map?.lanes, false)
+  const walkways = mapPath(map?.walkways)
+  const crosswalks = mapPath(map?.crosswalks)
+  const image = new Image()
+  if (map?.image) {
+    image.onload = () => draw()
+    image.onerror = () => {
+      element.querySelector('.structures').textContent = 'Structure overlay unavailable'
+    }
+    image.src = map.image
+  }
+  let frame = trajectory.at(-1)
+  let zoom = 1, dx = 0, dy = 0, pointer
+  const centerX = (right + left) / 2, centerZ = (bottom + top) / 2
+  function draw() {
+    const width = canvas.clientWidth, height = canvas.clientHeight
+    if (!width || !height) return
+    const ratio = Math.min(window.devicePixelRatio, 2)
+    if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+      canvas.width = Math.round(width * ratio)
+      canvas.height = Math.round(height * ratio)
+    }
+    const scale = zoom * Math.min(26, Math.max(1, width - 60) / (right - left + 16), Math.max(1, height - 60) / (bottom - top + 16))
+    const ox = dx + width / 2 - scale * centerX
+    const oz = dy + height / 2 - scale * centerZ
+    const grid = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(m => m * scale >= 42) ?? 200
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, width, height)
+    ctx.fillStyle = '#ffffff0c'
+    for (let x = ox % (grid * scale); x < width; x += grid * scale) ctx.fillRect(Math.round(x), 0, 1, height)
+    for (let y = oz % (grid * scale); y < height; y += grid * scale) ctx.fillRect(0, Math.round(y), width, 1)
+    ctx.save()
+    ctx.translate(ox, oz)
+    ctx.scale(scale, scale)
+    if (scene === 'synthetic') {
+      drawNetwork(ctx)
+    } else {
+      ctx.strokeStyle = '#728087'
+      ctx.lineWidth = 1.8 / scale
+      for (const road of roads) ctx.stroke(road)
+      ctx.fillStyle = '#354047'
+      for (const road of roads) ctx.fill(road)
+      ctx.fillStyle = '#13191b'
+      ctx.fill(holes)
+      ctx.fillStyle = '#28443f'
+      ctx.fill(walkways)
+      ctx.fillStyle = '#687673'
+      ctx.fill(crosswalks)
+      ctx.strokeStyle = '#a7b5bc85'
+      ctx.lineWidth = 1 / scale
+      ctx.setLineDash([1.2, 1.2])
+      ctx.stroke(lanes)
+      ctx.setLineDash([])
+      if (image.complete && image.naturalWidth) ctx.drawImage(image, map.x, map.z, map.size, map.size)
+    }
+    ctx.strokeStyle = colors.ego
+    ctx.lineWidth = 2.5 / scale
+    ctx.lineJoin = 'round'
+    ctx.stroke(route)
+    const start = trajectory[0]
+    ctx.fillStyle = colors.ego
+    ctx.beginPath()
+    ctx.arc(start.x, start.z, 4 / scale, 0, 2 * Math.PI)
+    ctx.fill()
+    for (const actor of frame.actors ?? []) drawBody(ctx, actor, scale)
+    drawBody(ctx, frame, scale)
+    ctx.restore()
+    for (const [i, event] of collisions.entries()) {
+      const x = ox + event.x * scale, y = oz + event.z * scale
+      ctx.beginPath()
+      ctx.arc(x, y, 9, 0, Math.PI * 2)
+      ctx.strokeStyle = colors.collision
+      ctx.lineWidth = 2.5
+      ctx.stroke()
+      ctx.fillStyle = colors.collision
+      ctx.font = 'bold 12px system-ui'
+      ctx.fillText('#' + (i + 1), x + 12, y - 8)
+    }
+    ctx.fillStyle = '#bac4c7'
+    ctx.font = '12px ui-monospace, monospace'
+    ctx.fillRect(20, height - 20, grid * scale, 2)
+    ctx.fillRect(20, height - 24, 2, 6)
+    ctx.fillRect(18 + grid * scale, height - 24, 2, 6)
+    ctx.fillText(grid + ' m', 20, height - 31)
+  }
+
+  // Preserve the world coordinate under the pointer through each wheel step.
+  function magnify(factor, x = 0, y = 0) {
+    const next = Math.max(0.4, Math.min(12, zoom * factor))
+    dx = x + (dx - x) * next / zoom
+    dy = y + (dy - y) * next / zoom
+    zoom = next
+    draw()
+  }
+  element.querySelector('.zoom-in').onclick = () => magnify(1.5)
+  element.querySelector('.zoom-out').onclick = () => magnify(1 / 1.5)
+  element.querySelector('.fit').onclick = () => {
+    zoom = 1
+    dx = dy = 0
+    draw()
+  }
+  canvas.onwheel = event => {
+    event.preventDefault()
+    magnify(Math.exp(-event.deltaY * 0.002), event.offsetX - canvas.clientWidth / 2, event.offsetY - canvas.clientHeight / 2)
+  }
+  canvas.onpointerdown = event => {
+    if (!event.isPrimary) return
+    canvas.setPointerCapture(event.pointerId)
+    pointer = { x: event.clientX - dx, y: event.clientY - dy }
+  }
+  canvas.onpointermove = event => {
+    if (!pointer || !canvas.hasPointerCapture(event.pointerId)) return
+    dx = event.clientX - pointer.x
+    dy = event.clientY - pointer.y
+    draw()
+  }
+  canvas.onlostpointercapture = () => { pointer = null }
+  return {
+    show(next) {
+      frame = next
+      draw()
+    },
+    dispose() {
+      image.onload = image.onerror = null
+    },
+  }
+}
+
+export function mountReview(element, record) {
+  if (!record?.trajectory.length) {
+    element.innerHTML = '<div class="empty"><h1>No drive to replay</h1><p>Finish a drive to review your route and any detected collisions.</p></div>'
+    return () => element.replaceChildren()
+  }
+  const { trajectory, collisions, scene, delayMs } = record
+  const hasPosts = trajectory[0].actors?.some(actor => actor.kind === 'post')
+  const legend = scene === 'synthetic'
+    ? ['ego', 'vehicle', 'wall', 'bollard', 'obstacle', 'collision']
+    : ['ego', 'vehicle', 'pedestrian', 'collision']
+  if (hasPosts) legend.push('post')
+  if (record.map?.image) legend.push('structures')
+  const coverage = scene === 'synthetic'
+    ? 'Detection covers vehicles and modeled obstacles. This scene has no pedestrians.'
+    : hasPosts
+      ? 'Detection covers annotated vehicles, pedestrians and two estimated posts. Other structures are for context only.'
+      : 'Detection covers annotated vehicles and pedestrians only. Estimated structures are excluded from collision checks.'
+  const duration = trajectory.at(-1).time
+  let distance = 0
+  for (let i = 1; i < trajectory.length; i++) {
+    const a = trajectory[i - 1], b = trajectory[i]
+    distance += Math.hypot(b.x - a.x, b.z - a.z)
+  }
+  element.innerHTML = `
+    <div class="replay-map">
+      <div class="map-view">
+        <canvas aria-label="Top-down route, traffic and collision points. Drag to pan."></canvas>
+        <div class="telemetry"><b aria-label="Gear"></b><span></span></div>
+        <div class="map-tools">
+          <button class="zoom-out" aria-label="Zoom out">−</button>
+          <button class="zoom-in" aria-label="Zoom in">+</button>
+          <button class="fit">Fit route</button>
+        </div>
+      </div>
+      <div class="playback">
+        <button type="button" class="play primary">Play</button>
+        <output></output>
+        <input type="range" aria-label="Replay time" min="0" step="any">
+        <span>${timeLabel(duration)}</span>
+      </div>
+    </div>
+    <aside>
+      <h1>${scenes[scene]}</h1>
+      <dl>
+        <div><dt>Distance</dt><dd>${distance.toFixed(1)} m</dd></div>
+        <div><dt>Input delay</dt><dd>${delayMs} ms</dd></div>
+      </dl>
+      <div class="legend">${legend.map(key => `<span class="${key}" style="--key:${colors[key]}">${labels[key]}</span>`).join('')}</div>
+      <h2>Collisions <span>${collisions.length}</span></h2>
+      <div class="events"></div>
+      <p class="coverage">${coverage}</p>
+    </aside>`
+  const get = selector => element.querySelector(selector)
+  const play = get('.play'), slider = get('input'), output = get('output')
+  const events = get('.events')
+  const canvas = get('canvas')
+  const gear = get('.telemetry b'), speed = get('.telemetry span')
+  const view = mapView(element, record)
+  let time = duration, request = null, epoch
+
+  function seek(seconds) {
+    time = Math.min(seconds, duration)
+    slider.value = time
+    output.textContent = timeLabel(time)
+    slider.setAttribute('aria-valuetext', output.textContent)
+    let low = 0, high = trajectory.length
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (trajectory[mid].time <= time) low = mid
+      else high = mid
+    }
+    const frame = trajectory[low]
+    gear.textContent = frame.gear ?? (frame.reverse ? 'R' : 'D')
+    speed.textContent = (Math.abs(frame.speed) * 3.6).toFixed(1) + ' km/h'
+    view.show(frame)
+  }
+  function pause() {
+    cancelAnimationFrame(request)
+    request = null
+    play.textContent = 'Play'
+  }
+  function tick(now) {
+    seek(Math.max(0, (now - epoch) / 1000))
+    if (time >= duration) pause()
+    else request = requestAnimationFrame(tick)
+  }
+  play.disabled = slider.disabled = !duration
+  slider.max = duration
+  play.onclick = () => {
+    if (request !== null) return pause()
+    if (time >= duration) seek(0)
+    play.textContent = 'Pause'
+    epoch = performance.now() - time * 1000
+    request = requestAnimationFrame(tick)
+  }
+  slider.oninput = () => {
+    pause()
+    seek(slider.valueAsNumber)
+  }
+  if (!collisions.length) events.textContent = 'No detected collisions'
+  for (const [i, event] of collisions.entries()) {
+    const button = document.createElement('button')
+    const detail = document.createElement('span')
+    const kind = trajectory[0].actors?.find(actor => actor.id === event.id)?.kind ?? event.type
+    button.textContent = '#' + (i + 1) + '   ' + labels[kind] + ' · ' + event.id
+    detail.textContent = timeLabel(event.time) + '   X ' + event.x.toFixed(1) + ' m   Z ' + event.z.toFixed(1) + ' m'
+    button.append(detail)
+    button.onclick = () => { pause(); seek(event.time) }
+    events.append(button)
+  }
+  const observer = new ResizeObserver(() => seek(time))
+  observer.observe(canvas)
+  seek(duration)
+  return () => {
+    pause()
+    observer.disconnect()
+    view.dispose()
+    element.replaceChildren()
+  }
+}

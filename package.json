@@ -1,0 +1,19 @@
+{
+  "name": "rda-simulator",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5175 --strictPort",
+    "test": "node --test",
+    "build": "vite build",
+    "test:browser": "node scripts/check-browser.js"
+  },
+  "dependencies": {
+    "@sparkjsdev/spark": "2.4.0",
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "playwright": "1.59.1",
+    "vite": "^7.3.1"
+  }
+}

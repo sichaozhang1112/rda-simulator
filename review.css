@@ -1,0 +1,110 @@
+#review {
+  background: #0d1113;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(310px, 28vw, 440px);
+  border-top: 1px solid #ffffff20;
+  color: #f2f5f3;
+}
+#review .empty {
+  grid-column: 1 / -1;
+  place-self: center;
+  padding: 28px;
+  text-align: center;
+}
+#review h1 { font-size: clamp(25px, 2vw, 36px); margin: 0; letter-spacing: -.03em }
+#review p { color: #b3bdc1; line-height: 1.55 }
+#review .replay-map {
+  display: grid;
+  grid-template-rows: minmax(310px, 1fr) auto;
+  background: #13191b;
+  min-width: 0;
+}
+#review .map-view { position: relative; min-height: 0 }
+#review canvas { width: 100%; height: 100%; display: block; contain: size; cursor: grab; touch-action: none }
+#review canvas:active { cursor: grabbing }
+#review .map-tools, #review .telemetry {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  display: flex;
+  background: #0e1214e8;
+  border: 1px solid #ffffff24;
+  border-radius: 9px;
+  overflow: hidden;
+}
+#review .telemetry {
+  left: 14px;
+  right: auto;
+  padding: 7px 11px;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+  font: 14px ui-monospace, monospace;
+}
+#review .telemetry b { color: var(--accent); font: 650 16px system-ui }
+#review .map-tools button { border: 0; border-radius: 0; font-size: 18px; padding: 6px 11px }
+#review .map-tools .fit { border-left: 1px solid #ffffff24; font-size: 13px }
+#review .playback {
+  display: flex;
+  gap: clamp(10px, 1.5vw, 24px);
+  padding: 16px clamp(14px, 3vw, 46px);
+  align-items: center;
+  background: #0e1214;
+  border-top: 1px solid #ffffff20;
+  color: #b3bdc1;
+  font: 13px ui-monospace, monospace;
+}
+#review output { color: #fff }
+#review .play { width: 76px; font: 650 14px system-ui; padding: 10px }
+#review .play:disabled { cursor: default }
+#review input { flex: 1; min-width: 0; margin: 0; height: 26px; cursor: pointer; accent-color: var(--accent) }
+#review aside {
+  padding: clamp(22px, 2.5vw, 44px);
+  border-left: 1px solid #ffffff20;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#review dl { margin-block: 24px; gap: 14% }
+#review dd { font-size: 20px }
+#review .legend {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  color: #d5dbde;
+  border-block: 1px solid #ffffff20;
+  padding-block: 24px;
+  font-size: 14px;
+}
+#review .legend span { display: flex; align-items: center; gap: 9px }
+#review .legend span::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--key);
+}
+#review .legend .collision::before { box-sizing: border-box; background: transparent; border: 2px solid var(--key); border-radius: 50% }
+#review .legend span::before { flex-shrink: 0 }
+#review .legend .bollard::before, #review .legend .pedestrian::before, #review .legend .post::before { border-radius: 50% }
+#review h2 { font-size: 18px; margin: 26px 0 14px; display: flex; justify-content: space-between }
+#review h2 span { color: #b3bdc1; font-weight: 500 }
+#review .events { max-height: max(145px, 100dvh - 570px); overflow: auto; font-size: 14px; color: #c2cacc }
+#review .events button {
+  color: #ff918b;
+  border: 1px solid #ff766e41;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  overflow-wrap: anywhere;
+  margin-bottom: 7px;
+}
+#review .events button span { display: block; font: 12px/1.5 ui-monospace, monospace; margin-top: 6px; color: #dae2e5; white-space: pre-wrap }
+#review .coverage { font-size: 14px; margin: auto 0 0; padding-top: 24px }
+@media (max-width: 760px) {
+  #review { grid-template-columns: minmax(0, 1fr) }
+  #review .replay-map { height: max(400px, 60dvh) }
+  #review .playback { padding: 12px; font-size: 12px }
+  #review .play { width: 62px; padding-inline: 4px }
+  #review aside { border: none }
+}

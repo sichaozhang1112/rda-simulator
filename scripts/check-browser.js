@@ -1,0 +1,198 @@
+import assert from 'node:assert/strict'
+import { existsSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
+import { chromium } from 'playwright'
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true })
+try {
+  const page = await browser.newPage({ viewport: { width: 1600, height: 900 } })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.clock.install({ time: 0 })
+  const scene = ['0131', '0329'].find(id => existsSync(new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)))
+  await page.goto(`http://127.0.0.1:${process.env.RDA_PORT ?? 5175}/`)
+  const start = page.locator('#start:enabled')
+  await start.waitFor()
+  await page.clock.pauseAt(60_000)
+
+  // One animation frame per jump, never more than 12 physics steps.
+  async function advance(ms) {
+    for (let left = ms; left > 0; left -= 100) {
+      await page.clock.fastForward(Math.min(100, left))
+    }
+  }
+
+  async function checkDrive() {
+    const labels = ['Front Left', 'Front', 'Front Right', 'Rear Left', 'Rear', 'Rear Right']
+    assert.deepEqual(await page.locator('#labels span:visible').allTextContents(), labels)
+    assert.equal(await page.locator('body > :visible:not(#world,#labels,#controls)').count(), 0)
+    const canvas = await page.locator('#world').boundingBox()
+    const controls = await page.locator('#controls').boundingBox()
+    assert.ok(controls.y >= canvas.y + canvas.height && controls.x >= 0)
+  }
+
+  const value = selector => page.locator(selector).innerText()
+  async function inspectReplay() {
+    await page.locator('#replay').click()
+    const slider = page.locator('#review input')
+    await slider.waitFor()
+    await page.locator('#review .play').click()
+    await advance(500)
+    assert.ok(Number(await slider.inputValue()) > 0)
+    await page.locator('#review .play').click()
+    assert.equal(await value('#review .play'), 'Play')
+    await slider.press('Home')
+    assert.equal(await value('.telemetry b'), 'P')
+    await slider.press('End')
+    return value('.telemetry b')
+  }
+
+  async function report() {
+    assert.ok(await page.locator('#result').isVisible(), 'Results should be visible')
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('#export').click(),
+    ])
+    return JSON.parse(await readFile(await download.path(), 'utf8'))
+  }
+
+  assert.equal(await page.locator('#delay').inputValue(), '100')
+  assert.ok(await page.locator(scene ? '[value="street"]' : '[value="free"]').isChecked())
+  if (!scene) console.log('No local StreetWorld assets. Running the driving checks on the simulated road.')
+  await start.click()
+  await checkDrive()
+  assert.equal(await value('#gear .engaged'), 'P')
+  await page.keyboard.press('KeyD')
+  await page.keyboard.down('ArrowUp')
+  await page.keyboard.down('ArrowLeft')
+  await advance(100)
+  assert.equal(await value('#gear .engaged'), 'P')
+  assert.equal(await value('#angle'), '0°')
+  assert.equal(await value('#throttle'), '0%')
+  await advance(500)
+  assert.equal(await value('#gear .engaged'), 'D')
+  assert.equal(await value('#throttle'), '100%')
+  await page.keyboard.up('ArrowUp')
+  await page.keyboard.down('ArrowDown')
+  await advance(200)
+  const display = await page.evaluate(() => ({
+    wheel: parseFloat(document.querySelector('#wheel').style.transform.slice(7)),
+    angle: document.querySelector('#angle').value,
+    pads: ['brake', 'throttle'].map(id => ({
+      percent: document.getElementById(id).value,
+      travel: document.getElementById(id + '-pad').transform.baseVal.getItem(0).matrix.f,
+    })),
+  }))
+  await page.keyboard.up('ArrowLeft')
+  await advance(900)
+  await page.keyboard.up('ArrowDown')
+  await advance(150)
+  await page.keyboard.press('Escape')
+  const drive = await report()
+  assert.equal(drive.scene, scene ?? 'synthetic')
+  const sample = drive.trajectory.find(f => f.ticks === 96)
+  assert.ok(Math.abs(display.wheel - sample.wheel * 180 / Math.PI) < 0.001)
+  assert.equal(display.angle, Math.round(display.wheel) + '°')
+  for (const [i, depth] of [sample.brake, sample.throttle].entries()) {
+    assert.ok(depth > 0 && depth < 1)
+    assert.equal(display.pads[i].percent, Math.round(depth * 100) + '%')
+    assert.ok(Math.abs(display.pads[i].travel - depth * 28) < 1e-4)
+  }
+  assert.ok(drive.trajectory.every(frame => frame.actors.length))
+  if (scene) assert.ok(drive.trajectory.every(frame => Number.isFinite(frame.followerTime)))
+  assert.ok(drive.result.x < 0 && drive.result.z < 0 && drive.result.yaw < 0)
+  assert.equal(drive.result.speed, 0)
+  assert.equal('gap' in drive.result, !scene)
+  assert.ok(drive.inputs.every(i => Math.abs(i.appliedMs - i.ms - 100) < 0.001))
+  assert.equal(await inspectReplay(), 'D')
+  await page.locator('#drive').click()
+  await page.locator('#setup').getByText('Simulated road', { exact: true }).click()
+  await page.locator('#delay').fill('0')
+  await start.click()
+  await page.keyboard.press('KeyR')
+  await page.keyboard.down('ArrowUp')
+  await advance(600)
+  await page.keyboard.up('ArrowUp')
+  await page.keyboard.press('Escape')
+  const reverse = await report()
+  assert.equal(reverse.delayMs, 0)
+  assert.equal(reverse.inputs[0].appliedMs, 0)
+  assert.ok(reverse.result.gear === 'R' && reverse.result.z > 0)
+  await page.locator('#back').click()
+  await page.locator('#delay').fill('100')
+  await page.getByText('Stop test', { exact: true }).click()
+
+  // Without blur handling, the still-pressed accelerator leaves the lane by 7 s.
+  await start.click()
+  await page.keyboard.press('KeyD')
+  await page.keyboard.down('ArrowUp')
+  await advance(500)
+  await checkDrive()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await advance(7000)
+  await checkDrive()
+  await page.keyboard.up('ArrowUp')
+  await page.keyboard.press('Backspace')
+  assert.ok(await start.isVisible())
+  assert.equal(await inspectReplay(), 'D')
+  await page.locator('#drive').click()
+
+  await start.click()
+  await page.keyboard.press('KeyD')
+  await page.keyboard.down('ArrowUp')
+  await advance(7500)
+  await page.keyboard.up('ArrowUp')
+  const failed = await report()
+  assert.equal(failed.result.status, 'failed')
+  assert.ok(failed.result.offset <= -1.8)
+  assert.ok(failed.inputs.some(input => input.code === 'ArrowUp' && input.pressed))
+  await page.locator('#retry').click()
+  await checkDrive()
+  await page.keyboard.press('Backspace')
+  await start.click()
+
+  // Replay keyboard events at fixed times, without consulting the simulator.
+  const events = [
+    [0, 'KeyD', true], [0, 'ArrowUp', true],
+    [5000, 'ArrowRight', true], [5600, 'ArrowRight', false],
+    [7000, 'ArrowRight', true], [7650, 'ArrowRight', false],
+    [8700, 'ArrowRight', true], [9400, 'ArrowRight', false],
+    [11800, 'ArrowUp', false], [11800, 'ArrowDown', true],
+  ]
+  let elapsed = 0
+  for (const [ms, code, pressed] of events) {
+    await advance(ms - elapsed)
+    elapsed = ms
+    await page.keyboard[pressed ? 'down' : 'up'](code)
+  }
+  await advance(3200)
+  await page.keyboard.up('ArrowDown')
+  const { result, inputs, trajectory } = await report()
+  assert.equal(result.status, 'passed')
+  assert.ok(result.speed === 0 && result.gap > 0 && result.gap <= 4)
+  assert.deepEqual(inputs.slice(0, events.length).map(i => [i.tick, i.code, i.pressed]),
+    events.map(([ms, code, pressed]) => [ms * 120 / 1000, code, pressed]))
+  assert.ok(trajectory.some(p => p.speed > 0 && p.throttle > 0 && p.steer > 0))
+  assert.ok(trajectory.some(p => p.brake > 0 && p.speed === 0))
+  assert.ok(trajectory.every((p, i) =>
+    [p.ticks, p.x, p.z, p.speed, p.steer, p.brake, p.throttle].every(Number.isFinite)
+    && (!i || p.ticks > trajectory[i - 1].ticks)))
+  for (const input of inputs) assert.ok(Math.abs(input.appliedMs - input.ms - 100) < 0.001)
+  await page.keyboard.up('KeyD')
+  await page.locator('#retry').click()
+  await advance(150)
+  await page.keyboard.press('Backspace')
+  // An empty reset must not overwrite the successful drive. Verify IndexedDB recovery.
+  await page.clock.resume()
+  await page.reload()
+  await start.waitFor()
+  await page.locator('#replay').click()
+  await page.locator('#review input').waitFor()
+  assert.equal(await value('.events'), 'No detected collisions')
+  assert.equal(await value('.telemetry b'), 'D')
+  assert.equal(Number(await page.locator('#review input').getAttribute('max')), result.time)
+  assert.deepEqual(errors, [])
+  console.log('Browser checks passed. Stop clearance %s m, %d samples.', result.gap.toFixed(2), trajectory.length)
+} finally {
+  await browser.close()
+}

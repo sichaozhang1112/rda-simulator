@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101414">
+  <link rel="icon" href="data:,">
+  <title>RDA · Driving Simulator</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <canvas id="world"></canvas>
+  <div id="labels" hidden>
+    <span>Front Left</span><span>Front</span><span>Front Right</span>
+    <span>Rear Left</span><span>Rear</span><span>Rear Right</span>
+  </div>
+  <div id="controls" hidden>
+    <div class="steering">
+      <svg id="wheel" viewBox="0 0 100 100" fill="none" aria-hidden="true">
+        <circle cx="50" cy="50" r="44" stroke="#acb6bd" stroke-width="10"/>
+        <circle cx="50" cy="50" r="44" stroke="#44515b" stroke-width="7"/>
+        <path d="M9 42L44 49H56L91 42L89 53L63 60L56 92H44L37 60L11 53Z" fill="#aab5bd"/>
+        <path d="M12 45L43 51H57L88 45L86 50L60 57L53 90H47L40 57L14 50Z" fill="#35404a"/>
+        <circle cx="50" cy="52" r="16" fill="#222a30" stroke="#77848b" stroke-width="2"/>
+        <circle cx="50" cy="52" r="6" fill="#7e8b93"/>
+        <path d="M45 6H55" stroke="var(--accent)" stroke-width="11"/>
+      </svg>
+      <div>Steering<output id="angle"></output></div>
+    </div>
+    <div class="pedal brake">
+      <svg viewBox="0 0 74 88" aria-hidden="true">
+        <path d="M37 6V75" stroke="#465158" stroke-width="9"/>
+        <circle cx="37" cy="7" r="6" fill="#808c93"/>
+        <circle cx="37" cy="7" r="2.5" fill="#21292e"/>
+        <g id="brake-pad">
+          <rect x="4" y="28" width="66" height="35" rx="6" fill="#414d54" stroke="#aab6bc" stroke-width="2"/>
+          <path d="M10 34h54 M10 40h54 M10 46h54 M10 52h54 M10 58h54" stroke="#151b1f" stroke-width="3" stroke-linecap="round"/>
+          <path d="M11 60h52" stroke="var(--pedal)" stroke-width="3"/>
+        </g>
+      </svg>
+      <div>Brake<output id="brake"></output><div class="travel"><i></i></div></div>
+    </div>
+    <div class="pedal throttle">
+      <svg viewBox="0 0 74 88" aria-hidden="true">
+        <path d="M37 6V75" stroke="#465158" stroke-width="9"/>
+        <circle cx="37" cy="7" r="6" fill="#808c93"/>
+        <circle cx="37" cy="7" r="2.5" fill="#21292e"/>
+        <g id="throttle-pad">
+          <rect x="21" y="17" width="32" height="52" rx="6" fill="#414d54" stroke="#aab6bc" stroke-width="2"/>
+          <path d="M27 23h20 M27 29h20 M27 35h20 M27 41h20 M27 47h20 M27 53h20 M27 59h20" stroke="#151b1f" stroke-width="3" stroke-linecap="round"/>
+          <path d="M28 66h18" stroke="var(--pedal)" stroke-width="3"/>
+        </g>
+      </svg>
+      <div>Throttle<output id="throttle"></output><div class="travel"><i></i></div></div>
+    </div>
+    <div class="gears">Gear<div id="gear"><b>P</b><b>D</b><b>R</b></div></div>
+  </div>
+  <header>
+    <svg viewBox="0 0 36 25" width="34" aria-hidden="true"><path fill="currentColor" d="M0 0h10v11H0zM13 0h10v11H13zM26 0h10v11H26zM0 14h10v11H0zM13 14h10v11H13zM26 14h10v11H26z"/></svg>
+    <b>RDA</b>
+    <nav aria-label="Workspace">
+      <button id="drive" aria-pressed="true">Drive</button>
+      <button id="replay" aria-pressed="false">Replay</button>
+    </nav>
+    <small id="storage-error" hidden>Local storage unavailable. Export before leaving.</small>
+    <button id="download" hidden>Export JSON ↓</button>
+  </header>
+  <main>
+    <form id="setup">
+      <h1>Six-camera drive</h1>
+      <div class="modes">
+        <label><input type="radio" name="mode" value="street" checked>Real scenes</label>
+        <label><input type="radio" name="mode" value="free">Simulated road</label>
+        <label><input type="radio" name="mode" value="challenge">Stop test</label>
+      </div>
+      <select id="location" aria-label="Recorded scene">
+        <option value="0131">Singapore · one-north parking exit / 0131</option>
+        <option value="0329">Boston · Seaport / 0329</option>
+      </select>
+      <p id="brief"></p>
+      <p class="shift">Start in Park. Press <b>D</b> or <b>R</b> before accelerating. Stop to shift.</p>
+      <label class="delay">Control delay
+        <span><input id="delay" type="number" min="0" max="2000" step="1" required value="100" aria-label="Control delay in milliseconds">ms</span>
+      </label>
+      <button class="primary" id="start" disabled>Loading scene…</button>
+    </form>
+    <section id="result" hidden>
+      <small></small>
+      <h1></h1>
+      <p></p>
+      <dl></dl>
+      <div class="actions">
+        <button class="primary" id="retry">Drive again</button>
+        <button id="export">Export JSON ↓</button>
+        <button id="back">Settings</button>
+      </div>
+    </section>
+    <footer>
+      <span><kbd>←</kbd><kbd>→</kbd> Steer</span>
+      <span><kbd>↑</kbd> Accelerate</span>
+      <span><kbd>↓</kbd> Brake</span>
+      <span><kbd>D</kbd> Drive</span>
+      <span><kbd>R</kbd> Reverse</span>
+      <span><kbd>P</kbd> Park</span>
+      <span><kbd>Backspace</kbd> Reset</span>
+      <span><kbd>Esc</kbd> End drive</span>
+    </footer>
+  </main>
+  <section id="review" hidden></section>
+  <script type="module" src="./main.js"></script>
+</body>
+</html>

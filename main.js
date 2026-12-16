@@ -1,0 +1,296 @@
+import { PCFSoftShadowMap, PerspectiveCamera, WebGLRenderer } from 'three'
+import { createScene } from './scenery.js'
+import { createRig, poseRig } from './cameras.js'
+import { advance, bindings, command, createDrive, release, report, hasDrivingData } from './drive.js'
+import { openHistory, saveHistory } from './history.js'
+import { mountReview } from './review.js'
+
+const $ = selector => document.querySelector(selector)
+const canvas = $('#world')
+const labels = $('#labels')
+const review = $('#review')
+const panel = $('main')
+const setup = $('#setup')
+const result = $('#result')
+const locationSelect = $('#location')
+const scenes = Object.keys(import.meta.glob('./public/streetworld/{0131,0329}/rig.json'))
+  .map(path => path.split('/').at(-2))
+const requested = new URLSearchParams(location.search).get('scene')
+for (const option of locationSelect.options) option.disabled = !scenes.includes(option.value)
+if (scenes.length) {
+  locationSelect.value = scenes.includes(requested) ? requested : scenes[0]
+} else {
+  setup.elements.mode.value = 'free'
+  $('[value="street"]').parentElement.hidden = true
+}
+const cover = new PerspectiveCamera(47, 1, 0.18, 540)
+cover.position.set(-3.9, 1.55, 16)
+cover.lookAt(-7.55, 1.3, 0)
+
+let renderer, simulated, street, run
+let started, frameId, lastRecord, closeReview
+
+function brief() {
+  const mode = setup.elements.mode.value
+  locationSelect.hidden = mode !== 'street'
+  $('#brief').textContent = {
+    street: 'Explore a StreetWorld reconstruction of a nuScenes recording. One following car reacts. Other traffic follows recorded tracks. Stay within 4 m of the capture path.',
+    free: 'Yield at the four-way stop. Park by the right curb or cross the junction to enter the lot on your right. Hold the brake for one second with the car fully inside a space.',
+    challenge: 'Follow the bend and stop within 4 m of the white line. Hold the brake for one second. Keep the vehicle center in your lane, avoid contact and finish within 90 seconds.',
+  }[mode]
+}
+setup.onchange = event => {
+  if (event.target.name !== 'mode') return
+  brief()
+  reset()
+}
+brief()
+
+function resize() {
+  const scale = Math.min(devicePixelRatio, 1920 / canvas.clientWidth, 1.5)
+  renderer.setSize(Math.round(canvas.clientWidth * scale), Math.round(canvas.clientHeight * scale), false)
+  cover.aspect = canvas.clientWidth / canvas.clientHeight
+  cover.updateProjectionMatrix()
+}
+
+function showControls({ gear, wheel, brake, throttle }) {
+  const degrees = wheel * 180 / Math.PI
+  const angle = Math.round(degrees)
+  $('#wheel').style.transform = `rotate(${degrees}deg)`
+  $('#angle').value = (angle > 0 ? '+' : '') + angle + '°'
+  for (const [id, value] of [['#brake', brake], ['#throttle', throttle]]) {
+    const percent = Math.round(value * 100) + '%'
+    $(id).value = percent
+    $(id + ' + div i').style.width = value * 100 + '%'
+    $(id + '-pad').setAttribute('transform', `translate(0 ${value * 28}) scale(1 ${1 - value * 0.2})`)
+  }
+  for (const badge of $('#gear').children) badge.classList.toggle('engaged', badge.textContent === gear)
+}
+
+function draw() {
+  if (!run || !review.hidden) return
+  const real = run.car.mode === 'street'
+  const { scene, rig } = real ? street : simulated
+  if (!real) {
+    simulated.updateCars(run.traffic)
+    if (!simulated.shadowReady) {
+      renderer.shadowMap.needsUpdate = true
+      simulated.shadowReady = true
+    }
+  }
+  const w = canvas.width, h = canvas.height
+  renderer.setScissorTest(false)
+  renderer.setViewport(0, 0, w, h)
+  renderer.clear()
+  if (!real && !panel.hidden && !setup.hidden) {
+    renderer.render(scene, cover)
+    return
+  }
+  // One pose and world update per frame, before any of the six draws.
+  poseRig(rig, run.car)
+  if (real) street.update(run.car.time, run.follower)
+  if (!panel.hidden) {
+    renderer.render(scene, rig.children[1])
+    return
+  }
+  showControls(run.car)
+  renderer.setScissorTest(true)
+  rig.children.forEach((camera, i) => {
+    const width = Math.floor((w - 4) / 3)
+    const height = Math.floor((h - 2) / 2)
+    const x = (i % 3) * (width + 2)
+    const y = i < 3 ? height + 2 : 0
+    renderer.setViewport(x, y, width, height)
+    renderer.setScissor(x, y, width, height)
+    renderer.render(scene, camera)
+  })
+}
+
+function show(page) {
+  cancelAnimationFrame(frameId)
+  panel.hidden = !page
+  $('header').hidden = !page
+  labels.hidden = $('#controls').hidden = Boolean(page)
+  setup.hidden = page !== setup
+  result.hidden = page !== result
+  $('footer').hidden = page !== setup
+  canvas.classList.toggle('driving', !page)
+  resize()
+  draw()
+}
+
+function storageError(error) {
+  console.error(error)
+  $('#storage-error').hidden = false
+}
+
+function archive() {
+  if (!hasDrivingData(run)) return
+  lastRecord = report(run)
+  saveHistory(lastRecord).catch(storageError)
+}
+
+function finish() {
+  const car = run.car
+  archive()
+  $('#result small').textContent = setup.querySelector('input:checked').parentElement.textContent
+  $('#result h1').textContent = { passed: 'Parked', failed: 'Drive failed', ended: 'Drive ended' }[car.status]
+  $('#result p').textContent = car.reason
+  const stats = [['Duration', car.time.toFixed(2) + ' s'], ['Delay', run.delayMs + ' ms'], ['Contacts', run.collisions.length]]
+  if (car.mode === 'challenge') stats.push(['To line', car.gap.toFixed(2) + ' m'])
+  $('dl').innerHTML = stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')
+  show(result)
+}
+
+function frame() {
+  advance(run, performance.now() - started)
+  if (run.car.status !== 'running') return finish()
+  draw()
+  frameId = requestAnimationFrame(frame)
+}
+
+function start() {
+  run = createDrive(setup.elements.mode.value, $('#delay').valueAsNumber, street)
+  show(null)
+  run.startedAt = new Date().toISOString()
+  started = performance.now()
+  frameId = requestAnimationFrame(frame)
+}
+
+function reset() {
+  run = createDrive(setup.elements.mode.value, $('#delay').valueAsNumber, street)
+  show(setup)
+}
+
+function input(event) {
+  const code = event.code
+  if (labels.hidden) return
+  if (event.type === 'keydown' && (event.metaKey || event.ctrlKey || event.altKey)) return
+  if (!(code in bindings) && code !== 'Escape' && code !== 'Backspace') return
+  event.preventDefault()
+  if (event.repeat) return
+  const ms = performance.now() - started
+  advance(run, ms)
+  if (run.car.status !== 'running') return finish()
+  if (code === 'Escape' || code === 'Backspace') {
+    if (event.type === 'keyup') return
+    run.car.status = 'ended'
+    run.car.reason = code === 'Escape' ? 'You ended this drive.' : 'Drive reset.'
+    if (code === 'Escape') return finish()
+    archive()
+    return reset()
+  }
+  command(run, code, event.type === 'keydown', ms)
+}
+
+function download(data) {
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }))
+  link.download = `rda-${data.result.mode}-${Date.now()}.json`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+}
+
+$('#export').onclick = () => download(report(run))
+$('#download').onclick = () => download(lastRecord)
+
+function tab(replay) {
+  $('#drive').setAttribute('aria-pressed', String(!replay))
+  $('#replay').setAttribute('aria-pressed', String(replay))
+  $('#download').hidden = !replay || !lastRecord
+  canvas.hidden = panel.hidden = replay
+  review.hidden = !replay
+}
+
+async function openReview() {
+  if (!review.hidden) return
+  tab(true)
+  let map
+  if (lastRecord && lastRecord.scene !== 'synthetic') {
+    const base = '/streetworld/' + lastRecord.scene + '/'
+    try {
+      map = await (await fetch(base + 'map.json')).json()
+      Object.assign(map, { image: base + 'structures.png', x: -100, z: -140, size: 200 })
+    } catch (error) {
+      console.error(error)
+      review.textContent = 'Map unavailable. Check the local scene files.'
+      return
+    }
+  }
+  if (!review.hidden) closeReview = mountReview(review, lastRecord && { ...lastRecord, map })
+}
+
+function openDrive() {
+  closeReview?.()
+  closeReview = null
+  tab(false)
+  reset()
+}
+
+async function loadLocation() {
+  $('#start').disabled = $('#replay').disabled = $('#drive').disabled = true
+  $('#start').textContent = 'Loading scene…'
+  locationSelect.disabled = true
+  for (const option of setup.elements.mode) option.disabled = true
+  run = null
+  street?.dispose()
+  street = null
+  try {
+    if (scenes.length) {
+      const { createStreet } = await import('./street.js')
+      street = await createStreet(renderer, locationSelect.value)
+    }
+  } catch (error) {
+    console.error(error)
+    setup.elements.mode.value = 'free'
+    $('[value="street"]').parentElement.append(' (unavailable)')
+  }
+  for (const option of setup.elements.mode) option.disabled = option.value === 'street' && !street
+  locationSelect.disabled = false
+  brief()
+  reset()
+  $('#start').textContent = 'Start drive'
+  $('#start').disabled = $('#replay').disabled = $('#drive').disabled = false
+}
+
+async function init() {
+  renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' })
+  renderer.autoClear = false
+  renderer.setClearColor(0x080a0b)
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = PCFSoftShadowMap
+  renderer.shadowMap.autoUpdate = false
+  for (const option of setup.elements.mode) option.disabled = true
+  locationSelect.disabled = true
+  $('#replay').disabled = $('#drive').disabled = true
+  lastRecord = await openHistory().catch(storageError)
+  simulated = await createScene(createDrive('free', 100).traffic)
+  simulated.rig = createRig()
+  locationSelect.onchange = loadLocation
+  await loadLocation()
+  setup.onsubmit = event => { event.preventDefault(); start() }
+  $('#replay').onclick = openReview
+  $('#drive').onclick = openDrive
+  $('#retry').onclick = start
+  $('#back').onclick = reset
+  window.addEventListener('keydown', input)
+  window.addEventListener('keyup', input)
+  window.addEventListener('blur', () => {
+    if (labels.hidden) return
+    advance(run, performance.now() - started)
+    release(run)
+  })
+  window.addEventListener('pagehide', () => {
+    if (labels.hidden) return
+    advance(run, performance.now() - started)
+    archive()
+  })
+  window.addEventListener('resize', () => {
+    if (review.hidden) { resize(); draw() }
+  })
+}
+
+init().catch(error => {
+  console.error(error)
+  $('#start').textContent = 'Check WebGL and the local server'
+})
