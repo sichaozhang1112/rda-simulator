@@ -6,6 +6,7 @@ import sys
 
 import numpy as np
 from vectorized_map_pb2 import RoadArea, VectorizedMap
+from street_objects import SCENES
 
 source = Path(sys.argv[1])
 if hashlib.sha256(source.read_bytes()).hexdigest() != '22b16c6f54f06a7e65fb9e2f590aa2077f53d63b7ff5fb2519ab4d6e43dc76c3':
@@ -51,6 +52,6 @@ def convert(source, scene_id):
 for filename in sys.argv[2:]:
     archive = np.load(filename, allow_pickle=False)
     scene_id = json.loads(archive['scene'].tobytes())['scene_name']
-    if scene_id not in ('0131', '0329'):
-        raise ValueError('Expected 0131 or 0329')
+    if scene_id not in SCENES:
+        raise ValueError('Unsupported StreetWorld scene')
     convert(filename, scene_id)

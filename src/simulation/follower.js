@@ -4,12 +4,15 @@ import { STEP } from './sim.js'
 // and start times, slowing its own clock without changing the ego car or other tracks.
 export function createFollower(meta, id) {
   const [right, , back] = meta.worldToLocal
-  // The following vehicle starts behind the camera and drives over its origin.
-  const follower = meta.annotations.find(({ type, index, width }) => {
+  // A recording can end with the front bumper reaching the ego car, before
+  // the following vehicle's center passes the capture origin.
+  const follower = meta.annotations.find(({ type, index, width, length }) => {
     if (type !== 'vehicle' || index === undefined) return false
     const poses = meta.cars[index]
     const [, x, y] = poses[0]
-    return back[0] * x + back[1] * y > 0 && poses.some(([, a, b]) => Math.hypot(a, b) < width / 2)
+    return back[0] * x + back[1] * y > 0 && poses.some(([, a, b]) =>
+      Math.abs(right[0] * a + right[1] * b) < width / 2 &&
+      Math.abs(back[0] * a + back[1] * b) < length / 2 + 2.25)
   })
   if (!follower) throw new Error(`Missing follower in scene ${id}`)
   const { index, length, width } = follower
@@ -25,6 +28,12 @@ export function createFollower(meta, id) {
     if (!size) continue
     segments.push({ ...a, end: b.t, distance, size, ux: dx / size, uz: dz / size, speed: size / (b.t - a.t) })
     distance += size
+  }
+  // Extend only the headway projection to the origin for a truncated approach.
+  // The zero-duration segment can never advance the recorded vehicle.
+  const last = path.at(-1)
+  if (last.z > 0 && Math.abs(last.x) < width / 2) {
+    segments.push({ ...last, end: last.t, distance, size: last.z, ux: 0, uz: -1 })
   }
   return { time: 0, rate: 1, index, length, width, segments }
 }

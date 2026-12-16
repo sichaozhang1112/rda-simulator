@@ -3,6 +3,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { createFollower, stepFollower } from '../src/simulation/follower.js'
 import { createState, STEP, step } from '../src/simulation/sim.js'
+import { advance, createDrive } from '../src/simulation/drive.js'
+import scenes from '../src/scenes.json' with { type: 'json' }
 
 test('Only the vehicle approaching from behind uses its annotated dimensions to yield', () => {
   const meta = {
@@ -21,13 +23,32 @@ test('Only the vehicle approaching from behind uses its annotated dimensions to 
   assert.ok(Math.abs(gap - 1.5) < 0.01)
 })
 
-for (const id of ['0131', '0329']) {
+for (const id of Object.keys(scenes)) {
   const path = new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)
   if (!existsSync(path)) {
     test.skip(`${id} follower checks require the local StreetWorld rig.json`)
     continue
   }
   const meta = JSON.parse(readFileSync(path))
+
+  test(`${id} · traffic yields at the start and resumes without an initial collision`, () => {
+    const run = createDrive('street', 100, { id, meta })
+    advance(run, 21000)
+    assert.equal(run.car.status, 'running')
+    assert.deepEqual(run.collisions, [])
+    assert.equal(run.follower.rate, 0)
+    const stopped = run.follower.time
+    run.car.gear = 'D'
+    for (let i = 0; i < 10 / STEP; i++) {
+      step(run.car, { up: true })
+      stepFollower(run.follower, run.car)
+    }
+    assert.equal(run.follower.rate, 1)
+    assert.ok(run.follower.time > stopped)
+  })
+
+  // These two approaches have enough initial headway to leave at the recorded pace.
+  if (id !== '0131' && id !== '0329') continue
 
   test(`${id} · the follower brakes behind a stationary car and resumes gradually`, () => {
     const car = createState('street')

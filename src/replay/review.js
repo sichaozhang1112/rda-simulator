@@ -1,19 +1,19 @@
 import './review.css'
+import scenes from '../scenes.json'
 import { STREET_MAP, WARNING_MARGIN } from '../simulation/boundary.js'
 import { road, STOP_S } from '../simulation/sim.js'
 import { spaces } from '../scene/parking.js'
 
 const colors = {
-  ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', obstacle: '#bc9ee8',
+  ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', cyclist: '#ff91c9', obstacle: '#bc9ee8',
   bollard: '#ffd055', wall: '#ff9e66', post: '#db9aff', structures: '#9cafbe', collision: '#ff766e',
   capture: '#46c7b4', warning: '#ffb650',
 }
 const labels = {
-  ego: 'Your car', vehicle: 'Vehicle', pedestrian: 'Pedestrian', obstacle: 'Obstacle',
+  ego: 'Your car', vehicle: 'Vehicle', pedestrian: 'Pedestrian', cyclist: 'Cyclist', obstacle: 'Obstacle',
   bollard: 'Bollard', wall: 'Wall', post: 'Estimated post', structures: 'Estimated structures', collision: 'Collision',
   capture: 'Recorded path', warning: 'Map edge',
 }
-const scenes = { '0131': 'Singapore · 0131', '0329': 'Boston · 0329', synthetic: 'Synthetic road network' }
 
 function timeLabel(seconds) {
   const centis = Math.round(seconds * 100)
@@ -72,7 +72,13 @@ function drawBody(ctx, body, scale) {
   ctx.beginPath()
   if (type === 'post') ctx.arc(0, 0, Math.max(width / 2, 5 / scale), 0, Math.PI * 2)
   else if (type === 'pedestrian' || type === 'bollard') ctx.arc(0, 0, Math.max(width / 2, 3.5 / scale), 0, Math.PI * 2)
-  else ctx.roundRect(-width / 2, -length / 2, width, length, Math.min(width / 4, 0.4))
+  else if (type === 'cyclist') {
+    const w = Math.max(width, 7 / scale), l = Math.max(length, 12 / scale)
+    ctx.roundRect(-w * 0.18, -l / 2, w * 0.36, l, w * 0.18)
+    ctx.roundRect(-w / 2, -l * 0.32, w, l * 0.17, w * 0.08)
+    ctx.moveTo(w * 0.4, 0)
+    ctx.arc(0, 0, w * 0.4, 0, Math.PI * 2)
+  } else ctx.roundRect(-width / 2, -length / 2, width, length, Math.min(width / 4, 0.4))
   ctx.fill()
   ctx.stroke()
   if (type === 'ego' || type === 'vehicle') {
@@ -279,10 +285,12 @@ export function mountReview(element, record) {
     return () => element.replaceChildren()
   }
   const { trajectory, collisions, scene, delayMs } = record
+  const title = scene === 'synthetic' ? 'Synthetic road network' : `${scenes[scene].city} · ${scene}`
   const hasPosts = trajectory[0].actors?.some(actor => actor.kind === 'post')
+  const hasCyclists = scene !== 'synthetic' && trajectory.some(frame => frame.actors?.some(actor => actor.type === 'cyclist'))
   const legend = scene === 'synthetic'
     ? ['ego', 'vehicle', 'wall', 'bollard', 'obstacle', 'collision']
-    : ['ego', 'vehicle', 'pedestrian', 'collision']
+    : ['ego', 'vehicle', 'pedestrian', ...(hasCyclists ? ['cyclist'] : []), 'collision']
   if (record.map?.track) legend.push('capture')
   if (scene !== 'synthetic') legend.push('warning')
   if (hasPosts) legend.push('post')
@@ -294,7 +302,7 @@ export function mountReview(element, record) {
     ? 'Detection covers vehicles and modeled obstacles. This scene has no pedestrians.'
     : hasPosts
       ? 'Detection covers annotated vehicles, pedestrians and two estimated posts. Other structures are for context only.'
-      : 'Detection covers annotated vehicles and pedestrians only. Estimated structures are excluded from collision checks.'
+      : `Detection covers annotated ${hasCyclists ? 'vehicles, pedestrians and cyclists' : 'vehicles and pedestrians'}. Walkways and estimated structures are excluded from collision checks.`
   const duration = trajectory.at(-1).time
   let distance = 0
   for (let i = 1; i < trajectory.length; i++) {
@@ -320,7 +328,7 @@ export function mountReview(element, record) {
       </div>
     </div>
     <aside>
-      <h1>${scenes[scene]}</h1>
+      <h1>${title}</h1>
       <dl>
         <div><dt>Distance</dt><dd>${distance.toFixed(1)} m</dd></div>
         <div><dt>Input delay</dt><dd>${delayMs} ms</dd></div>

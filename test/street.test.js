@@ -5,8 +5,9 @@ import { Vector3 } from 'three'
 import { calibratedRig } from '../src/scene/street.js'
 import { poseRig } from '../src/scene/cameras.js'
 import { advance, command, createDrive } from '../src/simulation/drive.js'
+import scenes from '../src/scenes.json' with { type: 'json' }
 
-for (const id of ['0131', '0329']) {
+for (const id of Object.keys(scenes)) {
   const path = new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)
   if (!existsSync(path)) {
     test.skip(`${id} camera and route checks require the local StreetWorld rig.json`)
@@ -31,7 +32,7 @@ for (const id of ['0131', '0329']) {
     })
   })
 
-  test(`${id} driving straight past the recorded turn continues to the far map edge`, () => {
+  test(`${id} driving straight continues to the far map edge`, () => {
     const run = createDrive('street', 100, { id, meta })
     advance(run, 12000)
     assert.equal(run.car.z, 0)

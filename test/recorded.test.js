@@ -5,8 +5,9 @@ import { Matrix3, Vector3 } from 'three'
 import { advance, command, createDrive } from '../src/simulation/drive.js'
 import { recordedActors, vehiclePose } from '../src/simulation/recorded.js'
 import { createFollower } from '../src/simulation/follower.js'
+import scenes from '../src/scenes.json' with { type: 'json' }
 
-for (const scene of ['0131', '0329']) {
+for (const scene of Object.keys(scenes)) {
   const rig = new URL(`../public/streetworld/${scene}/rig.json`, import.meta.url)
   if (!existsSync(rig)) {
     test(`${scene} · recorded actors`, { skip: `Local public/streetworld/${scene}/rig.json is missing` })
@@ -17,15 +18,15 @@ for (const scene of ['0131', '0329']) {
 
   test(`${scene} · cover all source IDs without duplicating background cars or pedestrians in a frame`, () => {
     const seen = new Map()
-    for (let tick = 0; tick <= 200; tick++) {
-      const actors = recordedActors(meta, tick / 10)
+    for (let tick = 0; tick <= 400; tick++) {
+      const actors = recordedActors(meta, tick / 20)
       assert.equal(new Set(actors.map(a => a.id)).size, actors.length)
       for (const actor of actors) seen.set(actor.id, actor)
     }
     const posts = [...seen.values()].filter(a => a.type === 'obstacle')
     assert.deepEqual(posts, meta.estimatedPosts ?? [])
     assert.equal(seen.size, meta.annotations.length + posts.length)
-    assert.ok(meta.annotations.some(a => a.type === 'vehicle' && a.index === undefined))
+    assert.equal(meta.cars.length, scenes[scene].vehicles)
     assert.equal(meta.annotations.filter(a => a.index !== undefined).length, meta.cars.length)
     for (const { id, type, length, width } of meta.annotations) {
       const actor = seen.get(id)
@@ -36,7 +37,7 @@ for (const scene of ['0131', '0329']) {
 
   test(`${scene} · boxes share rendered vehicle visibility, delayed follower poses and parked anchors`, () => {
     const { index } = createFollower(meta, scene)
-    const follower = { index, time: 3.25 }
+    const follower = { index, time: meta.cars[index][0][0] }
     const cars = meta.annotations.filter(a => a.type === 'vehicle')
     const followerId = cars.find(c => c.index === index).id
     const now = recordedActors(meta, 30, follower)
@@ -54,8 +55,9 @@ for (const scene of ['0131', '0329']) {
     }
   })
 
-  test(`${scene} · pedestrians interpolate during annotation and do not linger after their last sample`, () => {
-    const { id, poses } = meta.annotations.find(a => a.type === 'pedestrian')
+  const types = new Set(meta.annotations.filter(a => a.type !== 'vehicle').map(a => a.type))
+  for (const type of types) test(`${scene} · ${type} boxes interpolate and disappear after their last sample`, () => {
+    const { id, poses } = meta.annotations.find(a => a.type === type && a.poses.length > 1)
     const [a, b] = poses
     const actor = recordedActors(meta, (a[0] + b[0]) / 2).find(p => p.id === id)
     const center = new Vector3().fromArray(a, 1).lerp(new Vector3().fromArray(b, 1), 0.5).applyMatrix3(basis)

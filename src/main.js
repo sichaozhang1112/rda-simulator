@@ -5,6 +5,7 @@ import { advance, bindings, clearControls, command, createDrive, release, report
 import { mapClearance, nearBoundary } from './simulation/boundary.js'
 import { openHistory, saveHistory } from './replay/history.js'
 import { mountReview } from './replay/review.js'
+import catalog from './scenes.json'
 
 const $ = selector => document.querySelector(selector)
 const canvas = $('#world')
@@ -16,10 +17,14 @@ const panel = $('main')
 const setup = $('#setup')
 const result = $('#result')
 const locationSelect = $('#location')
-const scenes = Object.keys(import.meta.glob('../public/streetworld/{0131,0329}/rig.json'))
-  .map(path => path.split('/').at(-2))
+const exercise = $('#exercise')
+const rigs = Object.keys(import.meta.glob('../public/streetworld/*/rig.json'))
+const scenes = Object.keys(catalog).filter(id => rigs.includes(`../public/streetworld/${id}/rig.json`))
 const requested = new URLSearchParams(location.search).get('scene')
-for (const option of locationSelect.options) option.disabled = !scenes.includes(option.value)
+for (const id of scenes) {
+  const { city, name } = catalog[id]
+  locationSelect.add(new Option(`${city} · ${name} / ${id}`, id))
+}
 if (scenes.length) {
   locationSelect.value = scenes.includes(requested) ? requested : scenes[0]
 } else {
@@ -33,9 +38,14 @@ cover.lookAt(-7.55, 1.3, 0)
 let renderer, simulated, street, run
 let started, frameId, lastRecord, closeReview
 
+function selectedMode() {
+  return setup.elements.mode.value === 'street' ? 'street' : exercise.value
+}
+
 function brief() {
-  const mode = setup.elements.mode.value
+  const mode = selectedMode()
   locationSelect.hidden = mode !== 'street'
+  exercise.hidden = mode === 'street'
   $('#brief').textContent = {
     street: 'Explore the full StreetWorld map. Contacts are logged. Only leaving the map ends the drive automatically. Views may be incomplete away from the recorded route.',
     free: 'Yield at the four-way stop. Park by the right curb or cross the junction to enter the lot on your right. Hold the brake for one second with the car fully inside a space.',
@@ -43,7 +53,7 @@ function brief() {
   }[mode]
 }
 setup.onchange = event => {
-  if (event.target.name !== 'mode') return
+  if (event.target.name !== 'mode' && event.target !== exercise) return
   brief()
   reset()
 }
@@ -56,7 +66,8 @@ function resize() {
   cover.updateProjectionMatrix()
 }
 
-function showControls({ gear, wheel, brake, throttle }) {
+function showControls({ gear, wheel, brake, throttle, speed }) {
+  $('#speed').value = (speed * 3.6).toFixed(1)
   const degrees = wheel * 180 / Math.PI
   const angle = Math.round(degrees)
   $('#wheel').style.transform = `rotate(${degrees}deg)`
@@ -145,7 +156,7 @@ function archive() {
 function finish() {
   const car = run.car
   archive()
-  $('#result small').textContent = setup.querySelector('input:checked').parentElement.textContent
+  $('#result small').textContent = car.mode === 'street' ? 'Real scenes' : exercise.selectedOptions[0].textContent
   $('#result h1').textContent = { passed: 'Parked', failed: 'Drive failed', ended: 'Drive ended' }[car.status]
   $('#result p').textContent = car.reason
   const stats = [['Duration', car.time.toFixed(2) + ' s'], ['Delay', run.delayMs + ' ms'], ['Contacts', run.collisions.length]]
@@ -162,7 +173,7 @@ function frame() {
 }
 
 function start() {
-  run = createDrive(setup.elements.mode.value, $('#delay').valueAsNumber, street)
+  run = createDrive(selectedMode(), $('#delay').valueAsNumber, street)
   show(null)
   run.startedAt = new Date().toISOString()
   started = performance.now()
@@ -170,7 +181,7 @@ function start() {
 }
 
 function reset() {
-  run = createDrive(setup.elements.mode.value, $('#delay').valueAsNumber, street)
+  run = createDrive(selectedMode(), $('#delay').valueAsNumber, street)
   show(setup)
 }
 

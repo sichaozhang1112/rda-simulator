@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import scenes from '../src/scenes.json' with { type: 'json' }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
 try {
@@ -9,7 +10,8 @@ try {
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
   await page.clock.install({ time: 0 })
-  const scene = ['0131', '0329'].find(id => existsSync(new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)))
+  const installed = Object.keys(scenes).filter(id => existsSync(new URL(`../public/streetworld/${id}/rig.json`, import.meta.url)))
+  const scene = installed[0]
   await page.goto(`http://127.0.0.1:${process.env.RDA_PORT ?? 5175}/`)
   const start = page.locator('#start:enabled')
   const warning = page.locator('#boundary')
@@ -29,6 +31,8 @@ try {
     assert.equal(await page.locator('body > :visible:not(#world,#labels,#controls,#drive-actions)').count(), 0)
     const canvas = await page.locator('#world').boundingBox()
     const controls = await page.locator('#controls').boundingBox()
+    const gear = await page.locator('#gear').boundingBox()
+    const speed = await page.locator('.speed div').boundingBox()
     const actions = await page.locator('#drive-actions').boundingBox()
     const { width, height } = page.viewportSize()
     assert.deepEqual(await page.locator('#drive-actions > :visible').allTextContents(), ['Main menu', 'Replay'])
@@ -36,6 +40,8 @@ try {
     assert.ok(actions.y >= 0 && actions.y + actions.height <= canvas.y + 0.1)
     assert.ok(controls.y >= canvas.y + canvas.height && controls.x >= 0)
     assert.ok(controls.y + controls.height <= height)
+    assert.ok(speed.x >= gear.x + gear.width && speed.x + speed.width <= width)
+    assert.match(await value('.speed div'), /\d+\.\d\s+km\/h$/)
   }
 
   async function checkWarning() {
@@ -72,8 +78,11 @@ try {
     return JSON.parse(await readFile(await download.path(), 'utf8'))
   }
 
+  assert.deepEqual(await page.locator('#location option').evaluateAll(options => options.map(o => o.value)), installed)
   assert.equal(await page.locator('#delay').inputValue(), '100')
-  assert.ok(await page.locator(scene ? '[value="street"]' : '[value="free"]').isChecked())
+  assert.equal(await page.locator('.modes input').count(), 2)
+  assert.ok(await page.locator(scene ? 'input[value="street"]' : 'input[value="free"]').isChecked())
+  assert.equal(await page.locator('#exercise').isHidden(), Boolean(scene))
   if (!scene) console.log('No local StreetWorld assets. Running the driving checks on the simulated road.')
   await start.click()
   await checkDrive()
@@ -85,6 +94,7 @@ try {
   assert.equal(await value('#gear .engaged'), 'P')
   assert.equal(await value('#angle'), '0°')
   assert.equal(await value('#throttle'), '0%')
+  assert.equal(await value('#speed'), '0.0')
   await advance(500)
   assert.equal(await value('#gear .engaged'), 'D')
   assert.equal(await value('#throttle'), '100%')
@@ -92,6 +102,7 @@ try {
   await page.keyboard.down('ArrowDown')
   await advance(200)
   const display = await page.evaluate(() => ({
+    speed: document.querySelector('#speed').value,
     wheel: parseFloat(document.querySelector('#wheel').style.transform.slice(7)),
     angle: document.querySelector('#angle').value,
     pads: ['brake', 'throttle'].map(id => ({
@@ -103,10 +114,13 @@ try {
   await advance(900)
   await page.keyboard.up('ArrowDown')
   await advance(150)
+  assert.equal(await value('#speed'), '0.0')
   await page.keyboard.press('Escape')
   const drive = await report()
   assert.equal(drive.scene, scene ?? 'synthetic')
   const sample = drive.trajectory.find(f => f.ticks === 96)
+  assert.ok(sample.speed > 0)
+  assert.equal(display.speed, (sample.speed * 3.6).toFixed(1))
   assert.ok(Math.abs(display.wheel - sample.wheel * 180 / Math.PI) < 0.001)
   assert.equal(display.angle, Math.round(display.wheel) + '°')
   for (const [i, depth] of [sample.brake, sample.throttle].entries()) {
@@ -153,6 +167,7 @@ try {
     await checkWarning()
     assert.equal(await warning.innerText(), '0.7 m to map edge')
   }
+  const reverseSpeed = await value('#speed')
   await page.keyboard.down('ArrowRight')
   await page.locator('#main-menu').click()
   assert.ok(await start.isVisible())
@@ -165,6 +180,8 @@ try {
     assert.ok(saved.collisions.some(hit => hit.type === 'vehicle'))
     assert.ok(saved.result.z > 59, 'Contact with the following vehicle must not stop exploration')
   }
+  assert.ok(saved.result.z > 0 && Number(reverseSpeed) > 0)
+  assert.equal(reverseSpeed, (saved.result.speed * 3.6).toFixed(1))
   assert.equal(saved.result.status, 'ended')
   assert.equal(saved.inputs.at(-1).cancelled, true)
   assert.equal(saved.trajectory.at(-1).time, saved.result.time)
@@ -196,6 +213,8 @@ try {
   assert.notEqual(current.startedAt, saved.startedAt)
   await page.locator('#drive').click()
   await page.locator('#setup').getByText('Simulated road', { exact: true }).click()
+  assert.ok(await page.locator('#location').isHidden())
+  assert.equal(await page.locator('#exercise:visible').inputValue(), 'free')
   // A small right turn approaches the shoulder. The bend brings the road back under the car.
   await start.click()
   await checkDrive()
@@ -221,11 +240,12 @@ try {
   await page.keyboard.press('Escape')
   const reverse = await report()
   assert.equal(reverse.delayMs, 0)
+  assert.equal(reverse.result.mode, 'free')
   assert.equal(reverse.inputs[0].appliedMs, 0)
   assert.ok(reverse.result.gear === 'R' && reverse.result.z > 0)
   await page.locator('#back').click()
   await page.locator('#delay').fill('100')
-  await page.getByText('Stop test', { exact: true }).click()
+  await page.locator('#exercise').selectOption('challenge')
 
   // Without blur handling, the still-pressed accelerator leaves the lane by 7 s.
   await start.click()
@@ -277,6 +297,7 @@ try {
   await page.keyboard.up('ArrowDown')
   const { result, inputs, trajectory } = await report()
   assert.equal(result.status, 'passed')
+  assert.equal(result.mode, 'challenge')
   assert.ok(result.speed === 0 && result.gap > 0 && result.gap <= 4)
   assert.deepEqual(inputs.slice(0, events.length).map(i => [i.tick, i.code, i.pressed]),
     events.map(([ms, code, pressed]) => [ms * 120 / 1000, code, pressed]))
@@ -300,6 +321,24 @@ try {
   assert.equal(await page.locator('.legend .capture, .legend .warning').count(), 0)
   assert.equal(await value('.telemetry b'), 'D')
   assert.equal(Number(await page.locator('#review input').getAttribute('max')), result.time)
+  // Switching must replace the cameras, scene assets and replay identity together.
+  for (const id of installed.slice(1)) {
+    await page.locator('#drive').click()
+    await page.locator('#location').selectOption(id)
+    await start.waitFor()
+    assert.ok(await page.locator('[value="street"]').isChecked())
+    await start.click()
+    await checkDrive()
+    await page.keyboard.press('KeyD')
+    await page.keyboard.down('ArrowUp')
+    await page.waitForFunction(() => Number(document.querySelector('#speed').value) > 2)
+    await page.keyboard.up('ArrowUp')
+    await page.locator('#drive-replay').click()
+    await page.locator('#review input').waitFor()
+    assert.equal(await value('#review h1'), `${scenes[id].city} · ${id}`)
+    assert.equal(await value('.legend .capture'), 'Recorded path')
+    assert.equal((await report('#download')).scene, id)
+  }
   assert.deepEqual(errors, [])
   console.log('Browser checks passed. Stop clearance %s m, %d samples.', result.gap.toFixed(2), trajectory.length)
 } finally {

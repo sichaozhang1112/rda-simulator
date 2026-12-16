@@ -10,9 +10,12 @@ The reconstructed scenes and map cache use [CC BY-NC-SA 4.0](https://creativecom
 | --- | ---: | --- |
 | nuscenes/0131.npz | 604637410 | Singapore one-north |
 | nuscenes/0329.npz | 244153226 | Boston Seaport |
-| nuscenes/map_cache.npz | 6791649 | Two map regions only |
+| nuscenes/0430.npz | 506486929 | Singapore Queenstown |
+| nuscenes/0523.npz | 510678246 | Boston Seaport roundabout |
+| nuscenes/0648.npz | 386003195 | Boston Seaport wet intersection |
+| nuscenes/map_cache.npz | 6791649 | Shared map data |
 
-See the [download commands](../README.md#optional-real-scene-downloads) for the exact inputs. The repository includes conversion code, attribution and the two README screenshots. The scene assets must be prepared locally. If your use is permitted, download the selected scene archives and map cache from the published directory into a folder outside this repository. The conversion writes to the ignored `public/streetworld/` directory. Use Python with NumPy and Pillow. Map preparation also uses protobuf, protoc and the [trajdata map schema](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto). Set the DATA environment variable to the folder containing the archives and schema. Omit the unused scene argument in both Python commands when installing just one scene. The commands below assume a matching Python protobuf runtime and compiler, tested with 3.20.3.
+See the [download commands](../README.md#optional-real-scene-downloads) for the exact inputs. The repository includes conversion code, attribution and the two README screenshots. The scene assets must be prepared locally. If your use is permitted, download the selected scene archives and map cache from the published directory into a folder outside this repository. The conversion writes to the ignored `public/streetworld/` directory. Use Python with NumPy and Pillow. Map preparation also uses protobuf, protoc and the [trajdata map schema](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto). Set the DATA environment variable to the folder containing the archives and schema. The example below installs two scenes. Use any IDs in the table and pass the same archives to both Python scripts. The commands below assume a matching Python protobuf runtime and compiler, tested with 3.20.3.
 
 ```sh
 python3 scripts/prepare_street.py "$DATA/0131.npz" "$DATA/0329.npz"
@@ -22,7 +25,7 @@ PYTHONPATH="$DATA" python3 scripts/prepare_map.py "$DATA/map_cache.npz" "$DATA/0
 
 The optional local `estimated-posts.json` file contains individually reviewed obstacle footprints for a scene. The public checkout omits these estimates. Without them static structures on the recorded map are for context only.
 
-The converters check SHA-256 against published file hashes. NumPy loading disables pickle. The two known checkpoint layouts are read as ZIP entries containing raw numeric buffers. No training code or object deserialization is needed. The implementation references the [ST Renderer](https://github.com/lllcccfff/st-renderer) coordinate and storage conventions.
+The converters check SHA-256 against published file hashes. NumPy loading disables pickle. The verified checkpoint layouts are read as ZIP entries containing raw numeric buffers. No training code or object deserialization is needed. The implementation references the [ST Renderer](https://github.com/lllcccfff/st-renderer) coordinate and storage conventions.
 
 Local changes include removing distant or low-opacity background points, translating to a local origin, converting to 32-byte Gaussian records, retaining constant color in place of higher harmonics, resampling the sky, extracting rigid vehicle tracks and annotation boxes, and projecting maps and estimated structures. The road area polygons in this map archive have one additional nested field compared to the linked schema. Each polyline starts its own cumulative millimetre deltas. Positions use the shifted map origin and the same initial vehicle basis as the cameras.
 

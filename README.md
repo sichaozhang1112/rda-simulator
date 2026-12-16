@@ -25,7 +25,7 @@ npm ci
 npm run dev
 ```
 
-Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on loopback only. **Simulated road** and **Stop test** run with the included synthetic assets. Click **Start drive**, press **D** and use the arrow keys.
+Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on loopback only. Select **Simulated road**, then choose **Free drive** (default) or **Stop test**. Both use the included synthetic assets. Click **Start drive**, press **D** and use the arrow keys.
 
 **Real scenes** appears only when local StreetWorld assets are installed. The repository includes the two example screenshots above. Recordings, converted scenes, annotations, maps and personal driving logs stay local. Follow the [download and setup instructions](#optional-real-scene-downloads) to install the scenes. Restart Vite after installing a scene. On a machine with the assets already prepared, start the server with `npm run dev` and choose the scene in the Drive tab.
 
@@ -53,20 +53,23 @@ The top row shows Front Left, Front, Front Right. The lower row shows Rear Left,
 - **Real scenes** allow free driving throughout the 200 × 200 m local map. Only moving the vehicle center outside the map ends the drive automatically. Contacts are logged without stopping the drive. The recorded traffic lasts about 19 seconds. The simulation continues afterward.
   - [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
   - [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
-- **Simulated road** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
-- **Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
+  - [Singapore 0430](http://127.0.0.1:5175/?scene=0430) follows a residential road in Queenstown.
+  - [Boston 0523](http://127.0.0.1:5175/?scene=0523) approaches a Seaport roundabout with construction barriers.
+  - [Boston 0648](http://127.0.0.1:5175/?scene=0648) features a signalized intersection on wet pavement.
+- **Simulated road → Free drive** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
+- **Simulated road → Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
 
 ### Boundary warning
 
 The warning above the cameras uses the vehicle center and clears automatically when you move away. It gives no steering or braking assistance.
 
 - **Real scenes** show the remaining distance within 1.5 m of the map edge. From the starting pose, the map extends 100 m to each side, 140 m ahead and 60 m behind. In **Replay**, zoom out to see the orange perimeter. The dashed teal line shows the original recording for reference. Leaving that path, crossing a curb or entering a parking area does not trigger a warning.
-- **Simulated road** warns within 1.5 m of the outer edge of the connected driving area, measured in road coordinates. Open connections between the street, parking spaces and lot are part of that area.
+- **Free drive** warns within 1.5 m of the outer edge of the connected driving area, measured in road coordinates. Open connections between the street, parking spaces and lot are part of that area.
 - **Stop test** warns within 0.6 m of a lane edge. The stop line is a scoring target and does not trigger the warning.
 
 ### Prompt for a separate Skydive test
 
-> Open http://127.0.0.1:5175/ and select Stop test. Set Control delay to 100 ms and click Start drive. Use only the visible camera views, control indicators and keyboard. Press D, then use Up for throttle, Left and Right to steer, and Down to brake. Follow the right lane around the bend. Stop within four metres before the first white stop line, without touching it, and hold the brake for one second. Do not use source code, developer tools, logs, replay or scripted key sequences to drive. Report the result shown at the end.
+> Open http://127.0.0.1:5175/ and select Simulated road. Choose Stop test from the activity menu. Set Control delay to 100 ms and click Start drive. Use only the visible camera views, control indicators and keyboard. Press D, then use Up for throttle, Left and Right to steer, and Down to brake. Follow the right lane around the bend. Stop within four metres before the first white stop line, without touching it, and hold the brake for one second. Do not use source code, developer tools, logs, replay or scripted key sequences to drive. Report the result shown at the end.
 
 The local keyboard tests verify that a sequence can pass. They do not measure Skydive's ability to perceive and drive.
 
@@ -82,16 +85,19 @@ The export contains scene, start timestamp, step size, control delay, input even
 
 The [StreetWorld Benchmark](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark) provides reconstructed scenes based on nuScenes recordings by nuTonomy / Motional. Review the [dataset license](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/blob/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/LICENSE) and [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use) before downloading. The assets are CC BY-NC-SA 4.0 with additional upstream terms. Use them locally for permitted noncommercial evaluation. See [attribution and conversion details](docs/ASSETS.md).
 
-Download one or both scenes, the shared map and the map schema. These links pin the versions used by the converters.
+Download any of the five scenes, the shared map and the map schema. These links pin the versions used by the converters.
 
 | File | Use | Download size |
 | --- | --- | ---: |
 | [0131.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0131.npz) | Singapore parking exit | 605 MB |
 | [0329.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0329.npz) | Boston Seaport | 244 MB |
+| [0430.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0430.npz) | Singapore residential road | 506 MB |
+| [0523.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0523.npz) | Boston roundabout | 511 MB |
+| [0648.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0648.npz) | Boston wet intersection | 386 MB |
 | [map_cache.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/map_cache.npz) | Roads for Replay | 6.8 MB |
 | [vectorized_map.proto](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto) | NVlabs trajdata schema | 3 KB |
 
-Run the following from the repository root in Bash or Zsh after `npm ci`. Stop Vite before converting. The commands use curl and Conda and keep input archives and generated Python bindings outside the repository. Change `scenes=(0131 0329)` to `scenes=(0131)` or `scenes=(0329)` for one scene. Existing inputs are reused.
+Run the following from the repository root in Bash or Zsh after `npm ci`. Stop Vite before converting. The commands use curl and Conda and keep input archives and generated Python bindings outside the repository. For a smaller download, list just the scene IDs you want, for example `scenes=(0430)`. Existing inputs are reused.
 
 ```sh
 conda create -n rda-data -c defaults python=3.10 pip protobuf=3.20.3 libprotobuf=3.20.3
@@ -102,7 +108,7 @@ protoc --version
 DATA="$HOME/rda-streetworld"
 mkdir -p "$DATA"
 base="https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes"
-scenes=(0131 0329)
+scenes=(0131 0329 0430 0523 0648)
 for file in "${scenes[@]}" map_cache; do
   test -f "$DATA/$file.npz" || curl -fL --retry 3 "$base/$file.npz" -o "$DATA/$file.npz"
 done
@@ -118,7 +124,7 @@ npm run dev
 
 The tested environment used Python 3.10.10 and matching protobuf and protoc 3.20.3. The scripts check archive SHA-256 hashes. If a check fails, replace the affected file from the pinned link. Each ignored `public/streetworld/<id>/` folder should contain `rig.json`, `background.splat`, numbered vehicle splats, `sky.jpg`, `map.json` and `structures.png`. Open [Drive](http://127.0.0.1:5175/), select **Real scenes**, and check that the installed scenes appear. After a short drive, click **Replay** to verify the map. Run `npm run test:browser` in a second terminal for automated checks.
 
-The optional `public/streetworld/<id>/estimated-posts.json` is a manually reviewed set of footprints. The downloads cannot recreate those annotations. Without that file, the estimated structure overlay still appears. Static posts do not participate in real-scene collision checks. Annotated vehicles and pedestrians still do.
+The optional `public/streetworld/<id>/estimated-posts.json` is a manually reviewed set of footprints. The downloads cannot recreate those annotations. Without that file, the estimated structure overlay still appears. Static posts do not participate in real-scene collision checks. Annotated vehicles, pedestrians and cyclists still do.
 
 ## What is measured
 
@@ -129,13 +135,13 @@ The optional `public/streetworld/<id>/estimated-posts.json` is a manually review
 
 ## Scene coverage and limits
 
-The two real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. Driving and Replay use the same local map window as the map converter and structure overlay. The simulated pose is never snapped to the recorded path. Distant parts of the map may have little or no reconstructed geometry.
+The real scenes are StreetWorld Gaussian reconstructions of nuScenes recordings. Driving and Replay use the same local map window as the map converter and structure overlay. The simulated pose is never snapped to the recorded path. Distant parts of the map may have little or no reconstructed geometry.
 
 The real camera rig uses each recording's six focal lengths, principal points and rigid extrinsics. The initial vehicle orientation and the local map use a common frame with +X right, +Y up and −Z forward. A lens transform uses the inverse ego-to-camera matrix and flips optical Y and Z from OpenCV to OpenGL. The renderer recenters geometry before packing, uses constant spherical harmonic color, a reconstructed sky and one radial order for all six views. Each view uses its own projection, optical center and viewport. Expect blur, missing geometry, color artifacts and approximate transparency, especially in side and rear views, away from the capture path, and in Boston. Synthetic cameras use nominal [nuScenes layout and field-of-view values](https://arxiv.org/pdf/1903.11027#page=4) and approximate mounting positions.
 
-Only the available annotation times support moving participants. The recordings span about 19 seconds. Independently reconstructed vehicles that move over 5 m follow interpolated tracks. Other cars use the first annotated pose, including those baked into the background. One following car in each recording slows or waits for the simulated car, then resumes along its recorded path. Other moving vehicles replay their source timing and can cross the user's path. Pedestrians have time-limited collision boxes and Replay markers. They are not animated as separate 3D models in Drive. Occlusions, missing annotations, rigid boxes and the planar approximation limit detection accuracy.
+Only the available annotation times support moving participants. The recordings span about 19 seconds. Independently reconstructed vehicles that move over 5 m follow interpolated tracks. Other cars use the first annotated pose, including those baked into the background. One following car in each recording slows or waits for the simulated car, then resumes along its recorded path. Other moving vehicles replay their source timing and can cross the user's path. Pedestrians and cyclists have time-limited collision boxes and Replay markers. They are not animated as separate 3D models in Drive. Occlusions, missing annotations, rigid boxes and the planar approximation limit detection accuracy.
 
-The real overhead map uses the source road polygons, lane centers, walkways and crossings. Estimated structures come from dense vertical groups of background Gaussians between 0.35 and 2.8 m above the nominal ground plane. This layer may contain vegetation, incomplete surfaces and other artifacts. Neither archive has a labeled wall or bollard layer. A local installation may include individually checked post footprints. Replay indicates the coverage for each run. Other visible structures are context only.
+The real overhead map uses the source road polygons, lane centers, walkways and crossings. Estimated structures come from dense vertical groups of background Gaussians between 0.35 and 2.8 m above the nominal ground plane. This layer may contain vegetation, incomplete surfaces and other artifacts. The archives have no labeled wall or bollard layer. A local installation may include individually checked post footprints. Replay indicates the coverage for each run. Other visible structures are context only.
 
 The synthetic scene has 16 moving vehicles, 17 parked vehicles, six bollards and five wall sections. Traffic follows fixed lanes, brakes behind obstructions, and takes turns at the stop in arrival order when the crossing is clear. Traffic cars drive straight through the intersection. Synthetic collision checks cover vehicles, walls, bollards, signs, selected posts, curbs, lights and wheel stops. There are no synthetic pedestrians. Trees and buildings are scenery. Sharp cut-ins can still cause contact.
 

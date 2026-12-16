@@ -59,6 +59,7 @@
       <div>Throttle<output id="throttle"></output><div class="travel"><i></i></div></div>
     </div>
     <div class="gears">Gear<div id="gear"><b>P</b><b>D</b><b>R</b></div></div>
+    <div class="speed">Speed<div><output id="speed" aria-label="Speed in kilometres per hour" aria-live="off">0.0</output> km/h</div></div>
   </div>
   <header>
     <svg viewBox="0 0 36 25" width="34" aria-hidden="true"><path fill="currentColor" d="M0 0h10v11H0zM13 0h10v11H13zM26 0h10v11H26zM0 14h10v11H0zM13 14h10v11H13zM26 14h10v11H26z"/></svg>
@@ -76,11 +77,11 @@
       <div class="modes">
         <label><input type="radio" name="mode" value="street" checked>Real scenes</label>
         <label><input type="radio" name="mode" value="free">Simulated road</label>
-        <label><input type="radio" name="mode" value="challenge">Stop test</label>
       </div>
-      <select id="location" aria-label="Recorded scene">
-        <option value="0131">Singapore · one-north parking exit / 0131</option>
-        <option value="0329">Boston · Seaport / 0329</option>
+      <select id="location" aria-label="Recorded scene"></select>
+      <select id="exercise" aria-label="Simulated road activity" hidden>
+        <option value="free">Free drive</option>
+        <option value="challenge">Stop test</option>
       </select>
       <p id="brief"></p>
       <p class="shift">Start in Park. Press <b>D</b> or <b>R</b> before accelerating. Stop to shift.</p>

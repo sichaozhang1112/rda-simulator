@@ -1,18 +1,13 @@
-"""Convert the two verified StreetWorld archives to local .splat assets."""
+"""Convert verified StreetWorld archives to local .splat assets."""
 import hashlib
 import json
 from pathlib import Path
 import sys
 
 import numpy as np
-from street_objects import annotations, vehicles
+from street_objects import SCENES, annotations, vehicles
 from street_sky import sky
 from structures import structures
-
-SCENES = {
-    '4b786ea0cce864f7c032737cc7fb0dc066a5e8607165cad357a48ee034ff5305': '0329',
-    'c9396167f3aeb1c1cbe2c630a5c50d4c57d8b1fa83ce6c98e577855de595bcfc': '0131',
-}
 
 
 def write_splat(path, points):
@@ -29,10 +24,13 @@ def write_splat(path, points):
 
 
 def convert(source):
-    scene = SCENES.get(hashlib.sha256(source.read_bytes()).hexdigest())
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    scene = next((key for key, spec in SCENES.items() if spec['sha256'] == digest), None)
     if not scene:
-        raise ValueError('Expected a verified StreetWorld 0329 or 0131 archive')
+        raise ValueError('Unknown StreetWorld archive or SHA-256 mismatch')
     archive = np.load(source, allow_pickle=False)
+    if json.loads(archive['scene'].tobytes())['scene_name'] != scene:
+        raise ValueError('Scene ID does not match the verified archive')
     out = Path(__file__).resolve().parents[1] / 'public' / 'streetworld' / scene
     out.mkdir(parents=True, exist_ok=True)
     poses = json.loads(archive['ego_pose'].tobytes())

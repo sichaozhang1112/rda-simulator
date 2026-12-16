@@ -1,0 +1,32 @@
+{
+  "0131": {
+    "city": "Singapore",
+    "name": "one-north parking exit",
+    "vehicles": 28,
+    "sha256": "c9396167f3aeb1c1cbe2c630a5c50d4c57d8b1fa83ce6c98e577855de595bcfc"
+  },
+  "0329": {
+    "city": "Boston",
+    "name": "Seaport",
+    "vehicles": 26,
+    "sha256": "4b786ea0cce864f7c032737cc7fb0dc066a5e8607165cad357a48ee034ff5305"
+  },
+  "0430": {
+    "city": "Singapore",
+    "name": "Queenstown residential road",
+    "vehicles": 7,
+    "sha256": "b4858825043571e34d62d6fa1bb1ed94084c3e89b409546b2b9bb47f7b6beb63"
+  },
+  "0523": {
+    "city": "Boston",
+    "name": "Seaport roundabout",
+    "vehicles": 47,
+    "sha256": "6cc538c865c01d297951c7de8d8025aeb2e13e976ca972ec679e0127d7f4b3b8"
+  },
+  "0648": {
+    "city": "Boston",
+    "name": "wet signalized intersection",
+    "vehicles": 46,
+    "sha256": "9c16e70aad38c3d86aaa015918e788522dc3bd24be12b3759445518c618eba84"
+  }
+}

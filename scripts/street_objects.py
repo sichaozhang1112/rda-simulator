@@ -1,21 +1,24 @@
 """Extract rigid vehicles and collision boxes from the verified StreetWorld scenes."""
 import io
 import json
+from pathlib import Path
 import zipfile
 
 import numpy as np
 
+SCENES = json.loads((Path(__file__).resolve().parents[1] / 'src/scenes.json').read_text())
+
 
 def _objects(archive):
     scene = json.loads(archive['scene'].tobytes())
-    count = {'0329': 26, '0131': 28}.get(scene['scene_name'])
-    if scene['dataset'] != 'nuscenes' or count is None:
+    count = SCENES.get(scene['scene_name'], {}).get('vehicles')
+    if scene['dataset'] != 'nuscenes' or archive['format_version'].item() != 1 or count is None:
         raise ValueError('Unverified StreetWorld tensor layout')
 
     boxes = json.loads(archive['bounding_box'].tobytes())
     offsets = json.loads(archive['object_offset'].tobytes())
     # The offset IDs identify the separate object models. Other boxes
-    # belong to the background. ST Renderer stores rigid vehicles before pedestrians.
+    # belong to the background. Rigid vehicles precede pedestrians and cyclists.
     ids = [key for key in boxes if key in offsets and boxes[key]['type'] == 'vehicle']
     if len(ids) != count or ids != list(offsets)[:count]:
         raise ValueError('Unexpected vehicle order in StreetWorld archive')
@@ -57,6 +60,8 @@ def vehicles(archive):
     boxes, ids = _objects(archive)
 
     with zipfile.ZipFile(io.BytesIO(archive['objects'].tobytes())) as objects:
+        if objects.read('object/byteorder') != b'little':
+            raise ValueError('Unexpected StreetWorld tensor byte order')
         for index, key in enumerate(ids):
             # Each rigid state has 28 contiguous float32 storages including
             # optimizer data. Read only the required buffers, never data.pkl.
