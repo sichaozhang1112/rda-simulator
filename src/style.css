@@ -12,6 +12,8 @@
 body { margin: 0 }
 #world, #labels { position: fixed; inset: 0; margin: auto; width: 100%; height: 100%; display: block }
 #world.driving, #labels { width: calc(var(--camera-height) * 8 / 3); height: var(--camera-height); top: var(--top-space); bottom: 136px }
+#world.guiding { cursor: crosshair; touch-action: none }
+#ink { position: absolute; inset: 0; width: 100%; height: 100% }
 #drive-actions {
   position: fixed;
   left: 12px;
@@ -33,6 +35,26 @@ body { margin: 0 }
   font-weight: 650;
 }
 #drive-actions button { padding: 11px 18px; white-space: nowrap }
+#drive-mode, .guide-mode { display: flex; align-items: center; gap: 4px; padding: 3px; background: #171d20; border-radius: 10px; font-weight: 550 }
+#drive-mode { margin-right: auto }
+#drive-mode button, #brush [data-mode] { padding: 10px 16px; border: none; border-radius: 7px; color: #ccd4d7; background: transparent }
+#drive-mode button { display: flex; align-items: center; gap: 7px }
+#drive-mode button:hover, #brush [data-mode]:hover { background: #ffffff14 }
+#drive-mode button[aria-pressed="true"] { color: var(--accent); background: #d6fa711a }
+#brush { display: flex; align-items: center; gap: 18px; --guide: #65dffc }
+.guide-mode { padding: 5px 5px 5px 14px; color: white }
+.guide-mode svg { margin-right: 3px; color: var(--guide) }
+#brush [data-mode]:first-of-type { margin-left: 8px }
+#brush [data-mode][aria-pressed="true"] { color: #071b1f; background: var(--guide); font-weight: 650 }
+#stop-guide { color: #ff9989; border-color: #ff998963 }
+#stop-guide::before { content: ""; display: inline-block; width: 9px; height: 9px; background: currentColor; margin-right: 8px; border-radius: 2px }
+#stop-guide:hover { background: #ff998922 }
+.guide-message { line-height: 1.45; text-align: left; color: #acb9bf }
+#controls #guide-status { margin: 0; font-size: 16px; font-weight: 550 }
+#guide-key i { font-style: normal; white-space: nowrap }
+#guide-key i + i { margin-left: 15px }
+#guide-key i::before { content: ""; display: inline-block; width: 18px; margin-right: 6px; vertical-align: middle; border-top: 2px dashed var(--guide) }
+#guide-key i + i::before { border-top: 2px solid var(--accent) }
 main {
   position: relative;
   min-height: 100dvh;
@@ -122,6 +144,8 @@ main .shift { color: #d4dadc; font-size: 14px }
   font-variant-numeric: tabular-nums;
 }
 .steering, .pedal { display: flex; align-items: center; gap: 14px }
+#controls.auto { grid-template-columns: 3.48fr .75fr .75fr }
+#controls.auto .steering, #controls.auto .pedal { display: none }
 #wheel { width: clamp(68px, 8vw, 98px); flex-shrink: 0 }
 .pedal { --pedal: var(--accent) }
 .pedal.brake { --pedal: #ff846e }
@@ -134,9 +158,19 @@ main .shift { color: #d4dadc; font-size: 14px }
 #gear .engaged { color: #161a0b; background: var(--accent) }
 #controls #speed { display: inline-block; font-size: 28px }
 .speed div { white-space: nowrap }
+@media (min-width: 761px) and (max-width: 940px) {
+  #brush { display: grid; grid-template-columns: auto auto; width: max-content; gap: 8px 16px }
+  .guide-message { grid-area: 1 / 1 / 2 / 3 }
+}
 @media (max-width: 760px) {
   :root { --top-space: 104px }
   #boundary { position: absolute; bottom: 64px; left: 0; right: 0; text-align: center; font-size: 13px }
+  #controls.auto { grid-template-columns: 1fr auto auto; gap: 12px }
+  #brush { display: contents }
+  .guide-mode { grid-area: 2 / 1 / 3 / 3; width: max-content }
+  #stop-guide { grid-area: 2 / 3; padding: 13px 12px }
+  .guide-message { line-height: 1.25 }
+  #controls #guide-status { font-size: 14px }
   main:has(#setup:not([hidden])) { padding-bottom: 28px }
   footer { position: static; gap: 10px 16px }
   #controls { font-size: 12px; gap: 4px; grid-template-columns: repeat(3, 1fr) auto 1fr; text-align: center }
@@ -152,6 +186,9 @@ main .shift { color: #d4dadc; font-size: 14px }
 @media (max-width: 480px) {
   #drive-actions { gap: 6px; font-size: 13px }
   #drive-actions button { padding: 11px 12px }
+  #drive-mode button { padding: 10px 7px }
+  #drive-mode svg { display: none }
+  #brush [data-mode] { padding: 10px 12px }
   header { padding-inline: 12px }
   header svg { width: 24px }
   header b { font-size: 20px }

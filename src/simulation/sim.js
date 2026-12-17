@@ -4,11 +4,12 @@ export const LANE_HALF_WIDTH = 1.8
 const START = 18
 const END = 80
 const RADIUS = 180
-const HALF_LENGTH = 2.25
-const HALF_WIDTH = 0.9
-const WHEELBASE = 2.7
+export const HALF_LENGTH = 2.25
+export const HALF_WIDTH = 0.9
+export const WHEELBASE = 2.7
 const RATIO = 15
 const WHEEL_RATE = 4 * Math.PI // steering wheel radians per second
+export const STEER_RATE = WHEEL_RATE / RATIO
 
 // s follows the right lane centre in metres. Positive yaw turns -Z toward +X.
 export function road(s) {
@@ -64,21 +65,24 @@ function score(car, keys) {
   }
 }
 
-function pedal(value, pressed, rate) {
-  return Math.max(0, Math.min(1, value + (pressed ? rate : -rate) * STEP))
+function pedal(value, target, rate) {
+  return Math.max(value - rate * STEP, Math.min(value + rate * STEP, target))
 }
 
 export function step(car, keys) {
   if (car.status !== 'running') return
   car.time = ++car.ticks * STEP
   const reverse = car.gear === 'R'
-  car.throttle = pedal(car.throttle, keys.up && !keys.down && car.gear !== 'P', 2.5)
-  car.brake = pedal(car.brake, keys.down, 5)
+  const throttle = keys.throttle ?? (keys.up ? 1 : 0)
+  car.throttle = pedal(car.throttle, keys.down || car.gear === 'P' ? 0 : throttle, 2.5)
+  car.brake = pedal(car.brake, keys.brake ?? (keys.down ? 1 : 0), 5)
 
   // Reduce key sensitivity at speed without reference to the road.
   const direction = (keys.right ? 1 : 0) - (keys.left ? 1 : 0)
   const parking = 0.20 * Math.max(0, 1 - car.speed / 5)
-  const target = direction * RATIO * (0.38 + parking) / (1 + car.speed ** 2 / 15)
+  const target = keys.steer === undefined
+    ? direction * RATIO * (0.38 + parking) / (1 + car.speed ** 2 / 15)
+    : keys.steer * RATIO
   const rate = (target - car.wheel) / 0.18
   car.wheel += Math.max(-WHEEL_RATE, Math.min(WHEEL_RATE, rate)) * STEP
   car.steer = car.wheel / RATIO

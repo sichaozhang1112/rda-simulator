@@ -11,15 +11,47 @@
 <body>
   <canvas id="world"></canvas>
   <div id="drive-actions" hidden>
+    <div id="drive-mode" role="group" aria-label="Driving mode">
+      <button id="manual-mode" aria-pressed="true">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/>
+          <path d="M2 10h8m4 0h8M12 15v7"/>
+        </svg>
+        Manual
+      </button>
+      <button id="auto-mode" aria-pressed="false">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M3 21 8 3m8 0 5 18M12 4v2m0 5v2m0 5v3"/>
+        </svg>
+        Auto
+      </button>
+    </div>
     <span id="boundary" role="status" hidden>Approaching simulation boundary</span>
     <button id="main-menu">Main menu</button>
     <button id="drive-replay" class="primary">Replay</button>
   </div>
   <div id="labels" hidden>
+    <canvas id="ink" aria-hidden="true" hidden></canvas>
     <span>Front Left</span><span>Front</span><span>Front Right</span>
     <span>Rear Left</span><span>Rear</span><span>Rear Right</span>
   </div>
   <div id="controls" hidden>
+    <div id="brush" hidden>
+      <div class="guide-mode" role="group" aria-label="Guide mode">
+        <svg viewBox="0 0 24 24" width="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 15 17 2l5 5L9 20l-7 2zM14 5l5 5M4 15l5 5"/>
+        </svg>
+        Guide
+        <button data-mode="drive" aria-pressed="true" title="Drive through the target">Drive</button>
+        <button data-mode="park" aria-pressed="false" title="Stop at the target and shift to Park">Park</button>
+      </div>
+      <button id="stop-guide" title="Cancel guidance, brake and shift to Park">Stop</button>
+      <div class="guide-message">
+        <output id="guide-status"></output>
+        <div id="guide-detail"></div>
+        <div id="guide-key" hidden><i>Guide</i><i>Plan</i></div>
+      </div>
+    </div>
     <div class="steering">
       <svg id="wheel" viewBox="0 0 100 100" fill="none" aria-hidden="true">
         <circle cx="50" cy="50" r="44" stroke="#acb6bd" stroke-width="10"/>
@@ -84,7 +116,7 @@
         <option value="challenge">Stop test</option>
       </select>
       <p id="brief"></p>
-      <p class="shift">Start in Park. Press <b>D</b> or <b>R</b> before accelerating. Stop to shift.</p>
+      <p class="shift">Start in Manual. Press <b>D</b> or <b>R</b> to leave Park. Stop to shift. Switch to <b>Auto</b> to click a target or draw a route in any camera.</p>
       <label class="delay">Control delay
         <span><input id="delay" type="number" min="0" max="2000" step="1" required value="100" aria-label="Control delay in milliseconds">ms</span>
       </label>

@@ -5,6 +5,10 @@ import { createState, STEP, step, road } from './sim.js'
 import { createTraffic, stepTraffic } from './traffic.js'
 import { createFollower, stepFollower } from './follower.js'
 import { emptySpaces } from './layout.js'
+import { roadFeatures } from '../scene/parking.js'
+import { semanticViews } from '../scene/semantic.js'
+import { createPerception } from './perception.js'
+import { plan, track } from './planner.js'
 
 export const bindings = {
   ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down',
@@ -33,6 +37,7 @@ function actorsAt(run) {
 
 function snapshot(run) {
   const frame = { ...run.car, actors: run.actors }
+  if (run.pilot) frame.autonomy = run.pilot.frame
   if (run.follower) frame.followerTime = run.follower.time
   if (run.trajectory.at(-1)?.ticks === frame.ticks) run.trajectory.pop()
   run.trajectory.push(frame)
@@ -48,9 +53,61 @@ export function hasDrivingData(run) {
   return run.car.ticks > 0 && (run.collisions.length > 0 || run.inputs.some(e => e.pressed && e.appliedMs !== null))
 }
 
+// Only the camera renderer sees scene geometry. Perception consumes image
+// coordinates, and planning gets the resulting observations plus odometry.
+function observe({ car, actors, pilot }) {
+  const { rig, features, reconstruct, guide } = pilot
+  const views = semanticViews(rig, car, actors, features)
+  const bev = reconstruct(rig, views, car.time)
+  // A slow rendered frame can span many camera and physics updates.
+  // Do not steer around a stale contrast edge during catch-up.
+  if (pilot.surface && car.time - pilot.surface.time <= 0.3) {
+    bev.edges.push(...pilot.surface.edges)
+    bev.stops.push(...pilot.surface.stops)
+  }
+  if (guide && (!pilot.plan || car.ticks >= pilot.nextPlan)) {
+    const { x, z, yaw, speed, steer, gear, time } = car
+    pilot.plan = plan({ x, z, yaw, speed, steer, gear, time }, guide, bev, pilot.plan)
+    pilot.nextPlan = car.ticks + 12
+  }
+  const { path, speed, status } = pilot.plan ?? {
+    path: [], speed: 0, status: car.speed ? 'Stopping' : 'Ready',
+  }
+  pilot.frame = { guide, bev, path, speed, status }
+}
+
+function logPilot(run, code, guide) {
+  const tick = run.car.ticks, ms = tick * STEP * 1000
+  run.inputs.push({ tick, ms, code, pressed: code === 'Guide', due: tick, appliedMs: ms, guide })
+  snapshot(run)
+}
+
+export function setAuto(run, rig) {
+  if (Boolean(rig) === Boolean(run.pilot)) return
+  clearControls(run)
+  if (rig) {
+    run.pilot = { rig, features: run.meta ? null : roadFeatures(), reconstruct: createPerception(), guide: null }
+    observe(run)
+  } else {
+    run.pilot = null
+  }
+  logPilot(run, rig ? 'Auto' : 'Manual')
+}
+
+export function guideDrive(run, guide) {
+  if (!run.pilot || run.car.status !== 'running') throw new Error('Select Auto during a drive')
+  if (guide && (!['drive', 'park'].includes(guide.mode) || !guide.points?.length ||
+    !guide.points.every(p => p.length === 2 && p.every(Number.isFinite)))) throw new RangeError('Invalid guidance')
+  run.pilot.guide = guide
+  run.pilot.plan = guide ? { stop: run.pilot.plan?.stop } : null
+  run.pilot.nextPlan = run.car.ticks
+  observe(run)
+  logPilot(run, guide ? 'Guide' : 'Stop', guide)
+}
+
 // A tick is a step boundary. An input arriving during a step acts on the next step.
 export function command(run, code, pressed, ms) {
-  if (!bindings[code] || (!pressed && code.startsWith('Key'))) return
+  if (run.pilot || !bindings[code] || (!pressed && code.startsWith('Key'))) return
   const tick = run.car.ticks
   let due = Math.ceil((ms + run.delayMs) / (1000 * STEP) - 1e-8)
   // Preserve taps shorter than one physics interval, including rapid re-presses.
@@ -71,6 +128,7 @@ export function clearControls(run) {
 
 export function release(run) {
   clearControls(run)
+  if (run.pilot?.guide && run.car.status === 'running') guideDrive(run, null)
   const tick = run.car.ticks
   run.inputs.push({ tick, code: 'blur', pressed: false, appliedMs: tick * STEP * 1000 })
 }
@@ -121,7 +179,12 @@ export function advance(run, elapsedMs) {
   const end = Math.floor(elapsedMs / (STEP * 1000) + 1e-8)
   while (car.status === 'running' && car.ticks < end) {
     const gear = car.gear
-    applyInputs(run)
+    const { pilot } = run
+    if (pilot) {
+      run.keys = pilot.guide ? track(car, pilot.plan)
+        : { gear: 'P', steer: 0, throttle: 0, brake: 0.45, down: true }
+      if (!car.speed) car.gear = run.keys.gear
+    } else applyInputs(run)
     step(car, run.keys)
     if (car.mode === 'street') {
       stepFollower(run.follower, car)
@@ -143,6 +206,9 @@ export function advance(run, elapsedMs) {
       car.status = 'failed'
       car.reason = 'Contact with ' + hits[0].id + '.'
     }
-    if (car.ticks % 6 === 0 || gear !== car.gear || fresh.length || car.status !== 'running') snapshot(run)
+    if (car.ticks % 6 === 0 || gear !== car.gear || fresh.length || car.status !== 'running') {
+      if (pilot) observe(run)
+      snapshot(run)
+    }
   }
 }

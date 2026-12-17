@@ -8,11 +8,16 @@ The reconstructed scenes and map cache use [CC BY-NC-SA 4.0](https://creativecom
 
 | [Published file directory](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/tree/main/nuscenes) | Bytes | Local conversion |
 | --- | ---: | --- |
+| nuscenes/0069.npz | 575405350 | Boston Seaport bus stop turn |
 | nuscenes/0131.npz | 604637410 | Singapore one-north |
+| nuscenes/0171.npz | 504420967 | Boston Seaport truck parking |
+| nuscenes/0254.npz | 474493813 | Boston warehouse skybridge |
 | nuscenes/0329.npz | 244153226 | Boston Seaport |
+| nuscenes/0412.npz | 556185534 | Singapore Holland Village bend |
 | nuscenes/0430.npz | 506486929 | Singapore Queenstown |
 | nuscenes/0523.npz | 510678246 | Boston Seaport roundabout |
 | nuscenes/0648.npz | 386003195 | Boston Seaport wet intersection |
+| nuscenes/1092.npz | 534779691 | Singapore Holland Village at night |
 | nuscenes/map_cache.npz | 6791649 | Shared map data |
 
 See the [download commands](../README.md#optional-real-scene-downloads) for the exact inputs. The repository includes conversion code, attribution and the two README screenshots. The scene assets must be prepared locally. If your use is permitted, download the selected scene archives and map cache from the published directory into a folder outside this repository. The conversion writes to the ignored `public/streetworld/` directory. Use Python with NumPy and Pillow. Map preparation also uses protobuf, protoc and the [trajdata map schema](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto). Set the DATA environment variable to the folder containing the archives and schema. The example below installs two scenes. Use any IDs in the table and pass the same archives to both Python scripts. The commands below assume a matching Python protobuf runtime and compiler, tested with 3.20.3.

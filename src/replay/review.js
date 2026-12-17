@@ -8,11 +8,13 @@ const colors = {
   ego: '#d6fa71', vehicle: '#82bcfa', pedestrian: '#ffca74', cyclist: '#ff91c9', obstacle: '#bc9ee8',
   bollard: '#ffd055', wall: '#ff9e66', post: '#db9aff', structures: '#9cafbe', collision: '#ff766e',
   capture: '#46c7b4', warning: '#ffb650',
+  guide: '#65dffc', planned: '#d6fa71', edge: '#a8b9c1', stop: '#ff926f',
 }
 const labels = {
   ego: 'Your car', vehicle: 'Vehicle', pedestrian: 'Pedestrian', cyclist: 'Cyclist', obstacle: 'Obstacle',
   bollard: 'Bollard', wall: 'Wall', post: 'Estimated post', structures: 'Estimated structures', collision: 'Collision',
   capture: 'Recorded path', warning: 'Map edge',
+  guide: 'Guidance', planned: 'Planned path', edge: 'Boundary', stop: 'Stop line',
 }
 
 function timeLabel(seconds) {
@@ -109,6 +111,38 @@ function mapPath(lines = [], close = true) {
   return path
 }
 
+function drawPerception(ctx, frame, scale) {
+  ctx.rotate(-frame.yaw)
+  ctx.translate(-frame.x, -frame.z)
+  const { bev, guide, path } = frame.autonomy
+  function lines(points, color, width) {
+    ctx.strokeStyle = color
+    ctx.lineWidth = width / scale
+    ctx.stroke(mapPath(points, false))
+  }
+  ctx.lineJoin = 'round'
+  if (bev) {
+    lines(bev.edges, colors.edge, 2)
+    lines(bev.stops, colors.stop, 4)
+    for (const object of bev.objects) drawBody(ctx, object, scale)
+  }
+  if (path?.length) lines([path], colors.planned, 5)
+  if (guide) {
+    ctx.setLineDash([7 / scale, 5 / scale])
+    lines([guide.points], colors.guide, 2.5)
+    ctx.setLineDash([])
+  }
+  drawBody(ctx, frame, scale)
+  if (guide) {
+    const [x, z] = guide.points.at(-1)
+    ctx.strokeStyle = colors.guide
+    ctx.lineWidth = 3 / scale
+    ctx.beginPath()
+    ctx.arc(x, z, 7 / scale, 0, 2 * Math.PI)
+    ctx.stroke()
+  }
+}
+
 function mapView(element, { trajectory, collisions, scene, map }) {
   const canvas = element.querySelector('canvas')
   const ctx = canvas.getContext('2d')
@@ -137,7 +171,7 @@ function mapView(element, { trajectory, collisions, scene, map }) {
     }
     image.src = map.image
   }
-  let frame = trajectory.at(-1)
+  let frame = trajectory.at(-1), perception = false
   let zoom = 1, minZoom = 0.4, dx = 0, dy = 0, pointer
   const centerX = (right + left) / 2, centerZ = (bottom + top) / 2
   function draw() {
@@ -148,22 +182,45 @@ function mapView(element, { trajectory, collisions, scene, map }) {
       canvas.width = Math.round(width * ratio)
       canvas.height = Math.round(height * ratio)
     }
-    const fit = Math.min(26, Math.max(1, width - 60) / (right - left + 16), Math.max(1, height - 60) / (bottom - top + 16))
+    const target = frame.autonomy?.guide?.points.at(-1)
+    const distance = target ? Math.hypot(target[0] - frame.x, target[1] - frame.z) : 0
+    const fit = perception
+      ? Math.min(width - 40, height - 110) / (2 * Math.max(22, distance))
+      : Math.min(26, Math.max(1, width - 60) / (right - left + 16), Math.max(1, height - 60) / (bottom - top + 16))
     const scale = zoom * fit
-    const ox = dx + width / 2 - scale * centerX
-    const oz = dy + height / 2 - scale * centerZ
+    const ox = dx + width / 2 - (perception ? 0 : scale * centerX)
+    const oz = dy + height / 2 - (perception ? 0 : scale * centerZ)
     const grid = [0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200].find(m => m * scale >= 42) ?? 200
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, width, height)
     ctx.fillStyle = '#ffffff0c'
     for (let x = ox % (grid * scale); x < width; x += grid * scale) ctx.fillRect(Math.round(x), 0, 1, height)
     for (let y = oz % (grid * scale); y < height; y += grid * scale) ctx.fillRect(0, Math.round(y), width, 1)
+    if (perception) {
+      ctx.save()
+      ctx.translate(ox, oz)
+      ctx.scale(scale, scale)
+      drawPerception(ctx, frame, scale)
+      ctx.restore()
+    } else {
+      drawRoute(ox, oz, scale, fit)
+    }
+    ctx.fillStyle = '#bac4c7'
+    ctx.font = '12px ui-monospace, monospace'
+    ctx.fillRect(20, height - 20, grid * scale, 2)
+    ctx.fillRect(20, height - 24, 2, 6)
+    ctx.fillRect(18 + grid * scale, height - 24, 2, 6)
+    ctx.fillText(grid + ' m', 20, height - 31)
+  }
+
+  function drawRoute(ox, oz, scale, fit) {
     ctx.save()
     ctx.translate(ox, oz)
     ctx.scale(scale, scale)
     if (scene === 'synthetic') {
       drawNetwork(ctx)
     } else {
+      const width = canvas.clientWidth, height = canvas.clientHeight
       const { x, z, size } = STREET_MAP
       // Even a short drive can zoom out to see all four edges.
       const halfWidth = Math.max(centerX - x, x + size - centerX)
@@ -229,12 +286,6 @@ function mapView(element, { trajectory, collisions, scene, map }) {
       ctx.font = 'bold 12px system-ui'
       ctx.fillText('#' + (i + 1), x + 12, y - 8)
     }
-    ctx.fillStyle = '#bac4c7'
-    ctx.font = '12px ui-monospace, monospace'
-    ctx.fillRect(20, height - 20, grid * scale, 2)
-    ctx.fillRect(20, height - 24, 2, 6)
-    ctx.fillRect(18 + grid * scale, height - 24, 2, 6)
-    ctx.fillText(grid + ' m', 20, height - 31)
   }
 
   // Preserve the world coordinate under the pointer through each wheel step.
@@ -247,11 +298,13 @@ function mapView(element, { trajectory, collisions, scene, map }) {
   }
   element.querySelector('.zoom-in').onclick = () => magnify(1.5)
   element.querySelector('.zoom-out').onclick = () => magnify(1 / 1.5)
-  element.querySelector('.fit').onclick = () => {
+  const fitButton = element.querySelector('.fit')
+  function resetView() {
     zoom = 1
     dx = dy = 0
     draw()
   }
+  fitButton.onclick = resetView
   canvas.onwheel = event => {
     event.preventDefault()
     magnify(Math.exp(-event.deltaY * 0.002), event.offsetX - canvas.clientWidth / 2, event.offsetY - canvas.clientHeight / 2)
@@ -271,6 +324,13 @@ function mapView(element, { trajectory, collisions, scene, map }) {
   return {
     show(next) {
       frame = next
+      if (perception !== Boolean(frame.autonomy)) {
+        perception = Boolean(frame.autonomy)
+        minZoom = 0.4
+        fitButton.textContent = perception ? 'Recenter' : 'Fit route'
+        canvas.ariaLabel = perception ? 'Camera BEV and planned path. Drag to pan.' : 'Top-down route, traffic and collision points. Drag to pan.'
+        return resetView()
+      }
       draw()
     },
     dispose() {
@@ -285,6 +345,14 @@ export function mountReview(element, record) {
     return () => element.replaceChildren()
   }
   const { trajectory, collisions, scene, delayMs } = record
+  const hasPerception = trajectory.some(frame => frame.autonomy)
+  const hasRoute = trajectory.some(frame => !frame.autonomy)
+  const bevLegend = ['guide', 'planned', 'edge', 'stop', 'vehicle', 'obstacle']
+  if (scene === 'synthetic') bevLegend.push('wall', 'bollard')
+  else bevLegend.push('pedestrian', 'cyclist', 'post')
+  function legendItems(keys) {
+    return keys.map(key => `<span class="${key}" style="--key:${colors[key]}">${labels[key]}</span>`).join('')
+  }
   const title = scene === 'synthetic' ? 'Synthetic road network' : `${scenes[scene].city} · ${scene}`
   const hasPosts = trajectory[0].actors?.some(actor => actor.kind === 'post')
   const hasCyclists = scene !== 'synthetic' && trajectory.some(frame => frame.actors?.some(actor => actor.type === 'cyclist'))
@@ -329,14 +397,32 @@ export function mountReview(element, record) {
     </div>
     <aside>
       <h1>${title}</h1>
-      <dl>
-        <div><dt>Distance</dt><dd>${distance.toFixed(1)} m</dd></div>
-        <div><dt>Input delay</dt><dd>${delayMs} ms</dd></div>
-      </dl>
-      <div class="legend">${legend.map(key => `<span class="${key}" style="--key:${colors[key]}">${labels[key]}</span>`).join('')}</div>
-      <h2>Collisions <span>${collisions.length}</span></h2>
-      <div class="events"></div>
-      <p class="coverage">${capture}${coverage}</p>
+      ${hasPerception ? `
+      <div class="plan-details">
+        <small>Auto · Camera BEV</small>
+        <dl>
+          <div><dt>Guidance</dt><dd class="intent"></dd></div>
+          <div><dt>Planner</dt><dd class="phase"></dd></div>
+          <div><dt>Target speed</dt><dd class="target-speed"></dd></div>
+          <div><dt>Steering</dt><dd class="steering-angle"></dd></div>
+          <div><dt>Brake</dt><dd class="braking"></dd></div>
+          <div><dt>Throttle</dt><dd class="acceleration"></dd></div>
+        </dl>
+        <div class="legend">${legendItems(bevLegend)}</div>
+        <p class="coverage">The car faces up. The circle marks the requested destination. Only the recorded camera estimates are shown here.</p>
+      </div>` : ''}
+      ${hasRoute ? `
+      <div class="route-details">
+        ${hasPerception ? '<small>Manual · Route map</small>' : ''}
+        <dl>
+          <div><dt>Distance</dt><dd>${distance.toFixed(1)} m</dd></div>
+          <div><dt>Input delay</dt><dd>${delayMs} ms</dd></div>
+        </dl>
+        <div class="legend">${legendItems(legend)}</div>
+        <h2>Collisions <span>${collisions.length}</span></h2>
+        <div class="events"></div>
+        <p class="coverage">${capture}${coverage}</p>
+      </div>` : ''}
     </aside>`
   const get = selector => element.querySelector(selector)
   const play = get('.play'), slider = get('input'), output = get('output')
@@ -344,6 +430,7 @@ export function mountReview(element, record) {
   const canvas = get('canvas')
   const gear = get('.telemetry b'), speed = get('.telemetry span')
   const view = mapView(element, record)
+  const planDetails = get('.plan-details'), routeDetails = get('.route-details')
   let time = duration, request = null, epoch
 
   function seek(seconds) {
@@ -360,6 +447,18 @@ export function mountReview(element, record) {
     const frame = trajectory[low]
     gear.textContent = frame.gear ?? (frame.reverse ? 'R' : 'D')
     speed.textContent = (Math.abs(frame.speed) * 3.6).toFixed(1) + ' km/h'
+    const plan = frame.autonomy
+    if (planDetails) planDetails.hidden = !plan
+    if (routeDetails) routeDetails.hidden = Boolean(plan)
+    if (plan) {
+      const { guide } = plan
+      get('.intent').textContent = guide ? guide.mode + (guide.points.length === 1 ? ' · point' : ' · line') : 'None'
+      get('.phase').textContent = plan.status
+      get('.target-speed').textContent = guide ? (plan.speed * 3.6).toFixed(1) + ' km/h' : '—'
+      get('.steering-angle').textContent = Math.round(frame.wheel * 180 / Math.PI) + '°'
+      get('.braking').textContent = Math.round(frame.brake * 100) + '%'
+      get('.acceleration').textContent = Math.round(frame.throttle * 100) + '%'
+    }
     view.show(frame)
   }
   function pause() {
@@ -385,8 +484,8 @@ export function mountReview(element, record) {
     pause()
     seek(slider.valueAsNumber)
   }
-  if (!collisions.length) events.textContent = 'No detected collisions'
-  for (const [i, event] of collisions.entries()) {
+  if (events && !collisions.length) events.textContent = 'No detected collisions'
+  for (const [i, event] of events ? collisions.entries() : []) {
     const button = document.createElement('button')
     const detail = document.createElement('span')
     const kind = trajectory[0].actors?.find(actor => actor.id === event.id)?.kind ?? event.type

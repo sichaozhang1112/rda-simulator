@@ -4,6 +4,42 @@ import { road, STOP_S } from '../simulation/sim.js'
 const crossing = STOP_S + 7
 const yaw = road(crossing).yaw
 const quarter = Math.PI / 2
+const bars = [
+  [STOP_S, 0, 0], [crossing + 7, -3.6, Math.PI],
+  [crossing - 1.8, -8.8, quarter], [crossing + 1.8, 5.2, -quarter],
+]
+const bays = [[80, 2.5], [82, 5.7], [112, 5.7], [115, 2.5]]
+const lot = [[172, 2.5], [169, 7], [203, 7], [203, 40], [146, 40], [146, 7], [159, 7], [156, 2.5]]
+
+// Ground features for the cameras' semantic pass, including the gaps in
+// the painted road at the junction and both open parking entrances.
+export function roadFeatures() {
+  function point(s, d) {
+    const { x, z, yaw } = road(s)
+    return [x + d * Math.cos(yaw), z + d * Math.sin(yaw)]
+  }
+  const edges = []
+  function edge(...vertices) {
+    const line = []
+    for (let i = 1; i < vertices.length; i++) {
+      const [s, d] = vertices[i - 1], [end, side] = vertices[i]
+      const count = Math.ceil(Math.hypot(end - s, side - d) / 2)
+      for (let j = 0; j < count; j++) line.push(point(s + (end - s) * j / count, d + (side - d) * j / count))
+    }
+    edges.push([...line, point(...vertices.at(-1))])
+  }
+  for (const d of [-6.1, -1.8, 2.5]) {
+    edge([-160, d], ...(d === 2.5 ? bays : []), [122, d])
+    edge([132, d], ...(d === 2.5 ? lot.toReversed() : []), [300, d])
+    for (const side of [-1, 1]) {
+      const s = crossing + d + 1.8
+      edge([s, -1.8 + side * 5], [s, side * 150])
+    }
+  }
+  const stops = bars.map(([s, d, angle]) => [-1.615, 1.615].map(offset =>
+    point(s - offset * Math.sin(angle), d + offset * Math.cos(angle))))
+  return { edges, stops }
+}
 
 // Paint, parked vehicles and scoring all use the same rectangles in road coordinates.
 export const spaces = []
@@ -127,20 +163,17 @@ export function addParking(scene, asphalt, point) {
   }
 
   // The first edge of each 48 cm stripe, not its centre, is the stopping boundary.
-  for (const [s, d, angle] of [
-    [STOP_S, 0, 0], [crossing + 7, -3.6, Math.PI],
-    [crossing - 1.8, -8.8, quarter], [crossing + 1.8, 5.2, -quarter],
-  ]) {
+  for (const [s, d, angle] of bars) {
     const stripe = new T.PlaneGeometry(3.23, 0.48).rotateX(-quarter).translate(0, 0, -0.24)
     put(stripe.rotateY(-angle), white, s, d, 0.009)
     const cos = Math.cos(angle), sin = Math.sin(angle)
     sign(s + 0.55 * cos - 2.9 * sin, d + 0.55 * sin + 2.9 * cos, angle, stop)
   }
 
-  pave([[80, 2.5], [82, 5.7], [112, 5.7], [115, 2.5]])
+  pave(bays)
   for (let s = 83.5; s < 112; s += 3) curb(s, 5.65, 2.976, 0.21)
   sign(82, 6, 0, parking)
-  pave([[146, 7], [146, 40], [203, 40], [203, 7], [169, 7], [172, 2.5], [156, 2.5], [159, 7]])
+  pave(lot)
   sign(157, 5.4, 0, parking)
   curb(174.5, 40, 57, 0.22)
   curb(152.5, 7, 13, 0.22)

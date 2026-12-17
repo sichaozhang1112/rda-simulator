@@ -15,6 +15,7 @@
 #review p { color: #b3bdc1; line-height: 1.55 }
 #review .replay-map {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(310px, 1fr) auto;
   background: #13191b;
   min-width: 0;
@@ -67,6 +68,13 @@
 }
 #review dl { margin-block: 24px; gap: 14% }
 #review dd { font-size: 20px }
+#review aside small { margin: 12px 0 0; font-size: 14px; font-weight: 600 }
+#review .route-details, #review .plan-details { display: flex; flex-direction: column; flex: 1 }
+#review .plan-details dl { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 10px; align-items: start }
+#review .plan-details dd { font-size: 17px; overflow-wrap: anywhere }
+#review .intent { color: #65dffc; text-transform: capitalize }
+#review .phase { color: var(--accent) }
+#review .phase::first-letter { text-transform: uppercase }
 #review .legend {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -86,6 +94,14 @@
 }
 #review .legend .collision::before { box-sizing: border-box; background: transparent; border: 2px solid var(--key); border-radius: 50% }
 #review .legend span::before { flex-shrink: 0 }
+#review .legend :is(.guide, .planned, .edge, .stop)::before {
+  background: none;
+  width: 15px;
+  height: 0;
+  border-top: 3px solid var(--key);
+  border-radius: 0;
+}
+#review .legend .guide::before { border-top-style: dashed }
 #review .legend .bollard::before, #review .legend .pedestrian::before, #review .legend .post::before { border-radius: 50% }
 #review h2 { font-size: 18px; margin: 26px 0 14px; display: flex; justify-content: space-between }
 #review h2 span { color: #b3bdc1; font-weight: 500 }
@@ -101,6 +117,15 @@
 }
 #review .events button span { display: block; font: 12px/1.5 ui-monospace, monospace; margin-top: 6px; color: #dae2e5; white-space: pre-wrap }
 #review .coverage { font-size: 14px; margin: auto 0 0; padding-top: 24px }
+@media (min-width: 761px) {
+  #review { height: calc(100dvh - var(--review-header)); grid-template-rows: minmax(0, 1fr) }
+  #review aside { overflow-y: auto }
+}
+@media (min-width: 761px) and (max-height: 800px) {
+  #review aside { padding: 20px }
+  #review .plan-details dl { margin-block: 16px; row-gap: 10px }
+  #review .plan-details .legend { gap: 10px; padding-block: 16px }
+}
 @media (max-width: 760px) {
   #review { grid-template-columns: minmax(0, 1fr) }
   #review .replay-map { height: max(400px, 60dvh) }

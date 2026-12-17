@@ -1,4 +1,4 @@
-import { Group, MathUtils, PerspectiveCamera } from 'three'
+import { Group, MathUtils, PerspectiveCamera, Vector3 } from 'three'
 
 const aspect = 16 / 9
 // Display order. Metres right, up, forward from car centre, then yaw, down-tilt and horizontal FOV in degrees.
@@ -27,4 +27,13 @@ export function poseRig(rig, car) {
   rig.position.set(car.x, 0, car.z)
   rig.rotation.y = -car.yaw
   rig.updateMatrixWorld(true)
+}
+
+// Normalized image coordinates, measured from the top left of one lens.
+export function groundPoint(camera, u, v) {
+  const origin = new Vector3().setFromMatrixPosition(camera.matrixWorld)
+  const ray = new Vector3(2 * u - 1, 1 - 2 * v, 0).unproject(camera).sub(origin)
+  if (ray.y >= -1e-8) return null
+  const point = origin.addScaledVector(ray, -origin.y / ray.y)
+  return [point.x, point.z]
 }

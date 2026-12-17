@@ -1,6 +1,6 @@
 # rda-simulator
 
-A local, six-camera test bench for driving a simulated car with keyboard input. The browser renders a new view from the simulated pose after each update. No real vehicle connection, driving agent, remote inference, or automatic lane following is included.
+A local six-camera driving simulator. Drive with the keyboard in **Manual**, or click a target or sketch a route in **Auto**. Planning, vehicle control and replay run in the browser. There is no real vehicle connection or remote inference.
 
 ## Reconstructed street views
 
@@ -31,7 +31,7 @@ Open [Drive](http://127.0.0.1:5175/) on the same computer. The server listens on
 
 ## Controls
 
-Select a scene, set **Control delay** and click **Start drive**. Every drive starts stationary in **P**.
+Select a scene, set the manual **Control delay** and click **Start drive**. Every drive starts stationary in **P** in **Manual**. Switch between **Manual** and **Auto** above the cameras at any time. A switch clears pending controls. The driving keys below apply in Manual. Esc and Backspace work in both modes.
 
 | Key | Action |
 | --- | --- |
@@ -46,16 +46,37 @@ Stop before shifting. A request to change gear while moving is rejected at deliv
 
 The top row shows Front Left, Front, Front Right. The lower row shows Rear Left, Rear, Rear Right. Rear views use camera orientation without mirror reversal.
 
+### Auto guidance
+
+Select **Auto**. The brush replaces the steering wheel and pedals. Click the road for a point, or drag from near the car toward the destination within any one view. Release to replace the current instruction. Cyan marks the request and lime shows the latest planned path. A line is a soft reference. Its last point is the goal. Mark the ground, since the brush intersects each calibrated camera ray with a level plane. Sky, paths spanning multiple tiles and points beyond 128 m are rejected.
+
+- **Drive** passes the goal at speed when clear. Send another instruction to continue. With no follow-up, the planner allows about another 16 m forward or 6 m in reverse, then brakes and selects P.
+- **Park** aims to stop the car's center at the goal and select P. Either instruction can trigger reversing or a change of direction. Shifts take place at rest.
+- **Stop** cancels the plan, brakes and selects P. Losing focus in Auto also cancels guidance. A blocked planner can wait and retry, or you can draw a new route.
+
+Skydive can operate the same visible controls. A local browser integration can also call `window.rda.guide({camera: 1, mode: 'park', points: [[0.5, 0.8]]})` after selecting Auto. Cameras are numbered 0–5 in display order. Each pair is a fraction of the selected tile's width and height from its top left. Send multiple pairs for a stroke, or call `window.rda.stop()`. The local planner acts immediately, independently of manual key delay.
+
+### Perception and planning limits
+
+The simulator approximates ideal perception with an additional semantic pass for each calibrated camera. Scene boxes and synthetic road markings generate image keypoints with field-of-view and coarse depth masking out to 45 m. Visible boxes include inferred corners outside the image. The perception layer back-projects the keypoints, merges duplicate detections, estimates velocities from successive observations and briefly tracks objects through blind spots. StreetWorld road edges and possible transverse stop markings come from contrast in the rendered images. The planner has no input from the Replay map, recorded ego route or future traffic tracks.
+
+Object detection relies on scene annotations. StreetWorld markings can be missed or misclassified, especially at night. Occlusion, unannotated structures, uneven ground and missing geometry limit coverage. At 10 Hz the planner tests short bicycle-model trajectories against the observed road edges, solid dividers, stop lines and predicted moving footprints. It limits speed on bends, stops at detected stop bars and yields to crossing traffic. Search extends up to 21.6 m and motion prediction up to four seconds. It cannot guarantee clearance or interpret every traffic rule or traffic light.
+
 ## When a drive ends
 
 **Main menu** ends the drive and returns to scene selection. **Replay** ends the drive and opens its top-down route. **Esc** ends it on the results screen and **Backspace** returns to the menu. A manual exit records an ended run without awarding a pass. **P** parks the vehicle and leaves the simulation running.
 
 - **Real scenes** allow free driving throughout the 200 × 200 m local map. Only moving the vehicle center outside the map ends the drive automatically. Contacts are logged without stopping the drive. The recorded traffic lasts about 19 seconds. The simulation continues afterward.
+  - [Boston 0069](http://127.0.0.1:5175/?scene=0069) opens at a junction with a left turn by a bus stop.
   - [Singapore 0131](http://127.0.0.1:5175/?scene=0131) starts at a parking exit. Look behind to see the rows of parked vehicles.
+  - [Boston 0171](http://127.0.0.1:5175/?scene=0171) runs between parked trucks in a loading area.
+  - [Boston 0254](http://127.0.0.1:5175/?scene=0254) follows a straight warehouse road under a skybridge.
   - [Boston 0329](http://127.0.0.1:5175/?scene=0329) starts on a construction-area street.
+  - [Singapore 0412](http://127.0.0.1:5175/?scene=0412) follows a residential street into a right bend.
   - [Singapore 0430](http://127.0.0.1:5175/?scene=0430) follows a residential road in Queenstown.
   - [Boston 0523](http://127.0.0.1:5175/?scene=0523) approaches a Seaport roundabout with construction barriers.
   - [Boston 0648](http://127.0.0.1:5175/?scene=0648) features a signalized intersection on wet pavement.
+  - [Singapore 1092](http://127.0.0.1:5175/?scene=1092) shows a night drive with headlight reflections and dark side views.
 - **Simulated road → Free drive** has a right bend, four curbside spaces, a four-way stop and a 41-space parking lot on the right past the intersection. Turn onto the cross street or continue to the lot. There is no time limit. To pass, stop entirely within a free space and hold the brake for one second. A collision or leaving the modeled driving area fails the drive. The boundaries approximate curves and entrances.
 - **Simulated road → Stop test** uses the same synthetic road. Stop with the nearest front bumper corner more than zero and at most 4 m before the first white line at 120 m. Hold the brake at rest for a full second before the 90-second deadline. Reaching the deadline, moving the vehicle center to or beyond either lane edge (1.8 m from center), touching or crossing the line, or colliding with a modeled object fails the test.
 
@@ -67,13 +88,15 @@ The warning above the cameras uses the vehicle center and clears automatically w
 - **Free drive** warns within 1.5 m of the outer edge of the connected driving area, measured in road coordinates. Open connections between the street, parking spaces and lot are part of that area.
 - **Stop test** warns within 0.6 m of a lane edge. The stop line is a scoring target and does not trigger the warning.
 
-### Prompt for a separate Skydive test
+### Prompt for a Skydive guidance test
 
-> Open http://127.0.0.1:5175/ and select Simulated road. Choose Stop test from the activity menu. Set Control delay to 100 ms and click Start drive. Use only the visible camera views, control indicators and keyboard. Press D, then use Up for throttle, Left and Right to steer, and Down to brake. Follow the right lane around the bend. Stop within four metres before the first white stop line, without touching it, and hold the brake for one second. Do not use source code, developer tools, logs, replay or scripted key sequences to drive. Report the result shown at the end.
+> Open http://127.0.0.1:5175/ and select Simulated road. Choose Stop test, click Start drive and switch to Auto. Use only the visible cameras and brush controls. Click or draw Drive targets along the right lane through the bend. Update the target before the car runs out of guidance. Choose Park and mark the road just before the first white stop line. Let the car hold the brake and report the result. Do not use source code, developer tools, logs, replay or scripted input to drive.
 
-The local keyboard tests verify that a sequence can pass. They do not measure Skydive's ability to perceive and drive.
+The automated checks exercise the simulator and planner. They do not measure Skydive's ability to select targets.
 
 ## Inspect a drive
+
+Replay follows the driving mode at each sample. Manual samples and older recordings retain the route map. Auto samples show an ego-centered **Camera BEV** with the car facing up, observed objects and boundaries, target, reference stroke, planned path, planner status, target speed and actual controls. Scrubbing across a mode switch changes views. The export stores the Auto view in each corresponding frame's `autonomy` field, including the guidance and observations used at that time.
 
 The **Replay** tab opens the most recent nonempty drive in this browser profile and origin. The **Replay** button during a drive opens that drive directly. If no control took effect and no contact occurred, the result explains that the run is empty. Any previous replay stays available from the tab. Play, pause, drag the time slider, click an incident to seek, drag the map to pan, and use the wheel, zoom buttons or **Fit route**. The complete path stays visible at the initial zoom. The car and traffic show their poses at the selected sample. The arrow indicates heading. The side panel names each contact and gives its simulation time and location.
 
@@ -85,15 +108,20 @@ The export contains scene, start timestamp, step size, control delay, input even
 
 The [StreetWorld Benchmark](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark) provides reconstructed scenes based on nuScenes recordings by nuTonomy / Motional. Review the [dataset license](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/blob/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/LICENSE) and [nuScenes Dataset Terms of Use](https://www.nuscenes.org/terms-of-use) before downloading. The assets are CC BY-NC-SA 4.0 with additional upstream terms. Use them locally for permitted noncommercial evaluation. See [attribution and conversion details](docs/ASSETS.md).
 
-Download any of the five scenes, the shared map and the map schema. These links pin the versions used by the converters.
+Download any of the ten scenes, the shared map and the map schema. These links pin the versions used by the converters.
 
 | File | Use | Download size |
 | --- | --- | ---: |
+| [0069.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0069.npz) | Boston Seaport bus stop turn | 575 MB |
 | [0131.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0131.npz) | Singapore parking exit | 605 MB |
+| [0171.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0171.npz) | Boston Seaport truck parking | 504 MB |
+| [0254.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0254.npz) | Boston warehouse skybridge | 474 MB |
 | [0329.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0329.npz) | Boston Seaport | 244 MB |
+| [0412.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0412.npz) | Singapore Holland Village bend | 556 MB |
 | [0430.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0430.npz) | Singapore residential road | 506 MB |
 | [0523.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0523.npz) | Boston roundabout | 511 MB |
 | [0648.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/0648.npz) | Boston wet intersection | 386 MB |
+| [1092.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/1092.npz) | Singapore Holland Village at night | 535 MB |
 | [map_cache.npz](https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes/map_cache.npz) | Roads for Replay | 6.8 MB |
 | [vectorized_map.proto](https://raw.githubusercontent.com/NVlabs/trajdata/a2a54e54ba0eacf46185d15a013f02d2a9d15d19/src/trajdata/proto/vectorized_map.proto) | NVlabs trajdata schema | 3 KB |
 
@@ -108,7 +136,7 @@ protoc --version
 DATA="$HOME/rda-streetworld"
 mkdir -p "$DATA"
 base="https://huggingface.co/datasets/lvchangfu/streetworld-benchmark/resolve/830f6f5066dae7b57a1ff89f32b3fbbd1821a76f/nuscenes"
-scenes=(0131 0329 0430 0523 0648)
+scenes=(0069 0131 0171 0254 0329 0412 0430 0523 0648 1092)
 for file in "${scenes[@]}" map_cache; do
   test -f "$DATA/$file.npz" || curl -fL --retry 3 "$base/$file.npz" -o "$DATA/$file.npz"
 done

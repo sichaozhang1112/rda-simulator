@@ -1,7 +1,9 @@
 import { PCFSoftShadowMap, PerspectiveCamera, WebGLRenderer } from 'three'
 import { createScene } from './scene/scenery.js'
 import { createRig, poseRig } from './scene/cameras.js'
-import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData } from './simulation/drive.js'
+import { readStreetSurface } from './scene/verges.js'
+import { advance, bindings, clearControls, command, createDrive, release, report, hasDrivingData, guideDrive, setAuto } from './simulation/drive.js'
+import { cameraViewport, createBrush, guideFromView } from './brush.js'
 import { mapClearance, nearBoundary } from './simulation/boundary.js'
 import { openHistory, saveHistory } from './replay/history.js'
 import { mountReview } from './replay/review.js'
@@ -19,8 +21,8 @@ const result = $('#result')
 const locationSelect = $('#location')
 const exercise = $('#exercise')
 const rigs = Object.keys(import.meta.glob('../public/streetworld/*/rig.json'))
-const scenes = Object.keys(catalog).filter(id => rigs.includes(`../public/streetworld/${id}/rig.json`))
-const requested = new URLSearchParams(location.search).get('scene')
+const scenes = Object.keys(catalog).filter(id => rigs.includes(`../public/streetworld/${id}/rig.json`)).sort()
+const requested = new URLSearchParams(location.search).get('scene') ?? '0131'
 for (const id of scenes) {
   const { city, name } = catalog[id]
   locationSelect.add(new Option(`${city} · ${name} / ${id}`, id))
@@ -37,6 +39,37 @@ cover.lookAt(-7.55, 1.3, 0)
 
 let renderer, simulated, street, run
 let started, frameId, lastRecord, closeReview
+const brush = createBrush(canvas, submit, () => submit(null), auto => {
+  if (!syncDrive()) return
+  const { rig } = run.meta ? street : simulated
+  setAuto(run, auto ? rig : null)
+  brush.draw(rig, run.pilot?.frame)
+})
+
+function syncDrive() {
+  if (labels.hidden) return false
+  advance(run, performance.now() - started)
+  if (run.car.status === 'running') return true
+  finish()
+  return false
+}
+
+function submit(guide) {
+  if (syncDrive()) guideDrive(run, guide)
+}
+
+// Same image-space input as a human brush stroke. No world state or
+// actuator commands are exposed to an external driver.
+window.rda = {
+  guide(stroke) {
+    if (labels.hidden || !run.pilot) throw new Error('Select Auto during a drive')
+    submit(guideFromView(run.pilot.rig, stroke))
+  },
+  stop() {
+    if (labels.hidden || !run.pilot) throw new Error('Select Auto during a drive')
+    submit(null)
+  },
+}
 
 function selectedMode() {
   return setup.elements.mode.value === 'street' ? 'street' : exercise.value
@@ -117,18 +150,20 @@ function draw() {
   showControls(run.car)
   renderer.setScissorTest(true)
   rig.children.forEach((camera, i) => {
-    const width = Math.floor((w - 4) / 3)
-    const height = Math.floor((h - 2) / 2)
-    const x = (i % 3) * (width + 2)
-    const y = i < 3 ? height + 2 : 0
+    const { x, y, width, height } = cameraViewport(w, h, i)
     renderer.setViewport(x, y, width, height)
     renderer.setScissor(x, y, width, height)
     renderer.render(scene, camera)
   })
+  if (real && run.pilot && (!run.pilot.surface || run.car.time - run.pilot.surface.time >= 0.1)) {
+    run.pilot.surface = { time: run.car.time, ...readStreetSurface(canvas, rig, cameraViewport) }
+  }
+  brush.draw(rig, run.pilot?.frame)
 }
 
 function show(page) {
   cancelAnimationFrame(frameId)
+  brush.reset()
   boundary.hidden = true
   panel.hidden = !page
   $('header').hidden = !page
@@ -186,9 +221,7 @@ function reset() {
 }
 
 function endDrive(destination) {
-  if (labels.hidden) return
-  advance(run, performance.now() - started)
-  if (run.car.status !== 'running') return finish()
+  if (!syncDrive()) return
   run.car.status = 'ended'
   run.car.reason = 'You ended this drive.'
   if (destination === 'result') return finish()
@@ -242,7 +275,7 @@ async function openReview() {
   if (!review.hidden) return
   tab(true)
   let map
-  if (lastRecord && lastRecord.scene !== 'synthetic') {
+  if (lastRecord && lastRecord.scene !== 'synthetic' && lastRecord.trajectory.some(frame => !frame.autonomy)) {
     const id = lastRecord.scene
     const base = '/streetworld/' + id + '/'
     try {
@@ -250,8 +283,11 @@ async function openReview() {
       map.image = base + 'structures.png'
     } catch (error) {
       console.error(error)
-      review.textContent = 'Map unavailable. Check the local scene files.'
-      return
+      if (!lastRecord.trajectory.some(frame => frame.autonomy)) {
+        review.textContent = 'Map unavailable. Check the local scene files.'
+        return
+      }
+      map = {}
     }
     try {
       const meta = street?.id === id ? street.meta : await (await fetch(base + 'rig.json')).json()

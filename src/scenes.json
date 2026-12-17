@@ -28,5 +28,35 @@
     "name": "wet signalized intersection",
     "vehicles": 46,
     "sha256": "9c16e70aad38c3d86aaa015918e788522dc3bd24be12b3759445518c618eba84"
+  },
+  "0069": {
+    "city": "Boston",
+    "name": "Seaport bus stop turn",
+    "vehicles": 35,
+    "sha256": "2ddf58283af3f54256d45a87e766e72ac87c5a722f832399c11f21a2d5237852"
+  },
+  "0171": {
+    "city": "Boston",
+    "name": "Seaport truck parking",
+    "vehicles": 42,
+    "sha256": "9cca5da05ab6b3eec348401b10f86ccb5c678072f1f1d33419d375f334bd0dd9"
+  },
+  "0254": {
+    "city": "Boston",
+    "name": "warehouse skybridge",
+    "vehicles": 26,
+    "sha256": "1dfdb785a4d835b0675a6d98ea059fa4ae755c723a95637574301cb9dd94d40d"
+  },
+  "0412": {
+    "city": "Singapore",
+    "name": "Holland Village bend",
+    "vehicles": 6,
+    "sha256": "c630b52ee055c4ae175a52dec1a7e8e491a665d937ff1d8a68739aacfa84fae8"
+  },
+  "1092": {
+    "city": "Singapore",
+    "name": "Holland Village at night",
+    "vehicles": 15,
+    "sha256": "ce5bcd49d69b5179d648bc24a96b3ac115530ec8cba13fbfa542243d35b9c45a"
   }
 }
