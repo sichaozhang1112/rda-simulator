@@ -27,7 +27,7 @@ export function calibratedRig({ camera, worldToLocal, egoRotation }) {
 }
 
 export async function createStreet(renderer, id) {
-  const base = '/streetworld/' + id + '/'
+  const base = `${import.meta.env.BASE_URL}streetworld/${id}/`
   const meta = await (await fetch(base + 'rig.json')).json()
   const rig = calibratedRig(meta)
   const scene = new Scene()

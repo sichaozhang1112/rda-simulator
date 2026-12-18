@@ -13,7 +13,7 @@ function place(car, { x, z, yaw }) {
 
 export async function addCars(scene, traffic) {
   const loader = new GLTFLoader()
-  const models = await Promise.all(names.map(name => loader.loadAsync(`/cars/${name}.glb`)))
+  const models = await Promise.all(names.map(name => loader.loadAsync(`${import.meta.env.BASE_URL}cars/${name}.glb`)))
 
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 128

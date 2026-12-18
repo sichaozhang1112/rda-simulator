@@ -277,7 +277,7 @@ async function openReview() {
   let map
   if (lastRecord && lastRecord.scene !== 'synthetic' && lastRecord.trajectory.some(frame => !frame.autonomy)) {
     const id = lastRecord.scene
-    const base = '/streetworld/' + id + '/'
+    const base = `${import.meta.env.BASE_URL}streetworld/${id}/`
     try {
       map = await (await fetch(base + 'map.json')).json()
       map.image = base + 'structures.png'

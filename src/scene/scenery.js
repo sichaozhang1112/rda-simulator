@@ -206,7 +206,7 @@ export async function createScene(traffic) {
   const [sky, asphalt, grass, gravel, path] = await Promise.all([
     'sky.webp', 'asphalt.jpg', 'grass.webp', 'gravel.webp', 'path.webp',
   ].map(async name => {
-    const map = await loader.loadAsync('/' + name)
+    const map = await loader.loadAsync(import.meta.env.BASE_URL + name)
     map.colorSpace = T.SRGBColorSpace
     return map
   }))

@@ -1,6 +1,8 @@
 # rda-simulator
 
-A local six-camera driving simulator. Drive with the keyboard in **Manual**, or click a target or sketch a route in **Auto**. Planning, vehicle control and replay run in the browser. There is no real vehicle connection or remote inference.
+A six-camera driving simulator. Drive with the keyboard in **Manual**, or click a target or sketch a route in **Auto**. Planning, vehicle control and replay run in the browser. There is no real vehicle connection or remote inference.
+
+[Drive on GitHub Pages](https://sichaozhang1112.github.io/rda-simulator/) in a WebGL 2 browser. Try **Free drive** or **Stop test** on the simulated road. Real scenes require a local installation.
 
 ## Reconstructed street views
 
@@ -190,5 +192,7 @@ The synthetic scene has 16 moving vehicles, 17 parked vehicles, six bollards and
 - `npm test` runs the deterministic simulation and geometry tests. Checks that require a missing scene report an explicit skip. The optional post test checks the supplied footprint when available and checks for no extra collision otherwise.
 - `npm run test:browser` uses a separate Chrome session for keyboard, delay, visualization, replay, export and reload checks. Start the dev server first. The script uses the simulated road when no recordings are installed.
 - `npm run build` creates a production bundle. Vite copies everything under `public/`, including any locally installed scenes. Keep builds containing those files local.
+
+GitHub Pages serves the root of the `gh-pages` branch. To update it, run `npm ci` and `npm run build -- --base=/rda-simulator/` in a fresh checkout of `main`. Verify that `dist/streetworld/` is absent, then publish the contents of `dist/` on `gh-pages`. Keep `.nojekyll` and the Three.js and Spark license notices in the branch root.
 
 [Asset sources and conversion details](docs/ASSETS.md) cover the included CC0 assets and the optional licensed data.
